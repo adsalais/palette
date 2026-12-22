@@ -29,6 +29,7 @@ class Sculpt:
     def __init__(self, points, faces):
         self.points = np.array(points, np.float64)
         self.density = np.zeros(len(self.points))
+        self.closeups, self.strokes = [], []
         self._connect(faces)
 
     def _connect(self, faces):
@@ -220,6 +221,15 @@ class Sculpt:
         self.points[:, 2] += np.exp(-(((k - 1.17) / 0.13) ** 2)) * front * lid * np.where(upper, 1, 0.6)
         k = rings()
         self.smooth(ramp(0.8, 0.95, k) * (1 - ramp(1.5, 1.8, k)) * front, 10, shrink=True)
+
+    def color(self, center, radii, rgb, soft=0.2):
+        """Paint an ellipsoid of color (0-255) on the model. Later strokes cover earlier ones."""
+        radii = np.broadcast_to(np.asarray(radii, float), 3)
+        self.strokes.append((*map(float, center), *radii, *(v / 255 for v in rgb), float(soft)))
+
+    def closeup(self, center, size):
+        """Paint the cube of half-width `size` around `center` a second time, large."""
+        self.closeups.append((*map(float, center), float(size)))
 
     def detail(self, region):
         """Give this region about three times its share of the final triangles."""

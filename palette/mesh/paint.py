@@ -22,6 +22,8 @@ PAINT = "hunyuan3d-paint-v2-0-turbo"
 # The painter was trained at 512 px. At 768 faces and ornaments come out much sharper;
 # at 1024 the back starts to fall apart.
 VIEW_SIZE = 768
+# Of 10 painting steps, how many a close-up leaves out. More keeps more of the first paint.
+CLOSEUP_SKIP = 5
 
 
 def paint_weights(delight=False):
@@ -156,7 +158,11 @@ def _multiview_unet(folder):
 
 
 def load_painter(size):
-    """Paint prepared references. Never loads the light remover too."""
+    """Paint prepared references. Never loads the light remover too.
+
+    Set `strokes` on the result to paint colors by hand, and `closeups` with `source` (the RGBA
+    picture) to paint parts again, larger.
+    """
     config = _paint_config(size)
     import torch
     from diffusers import AutoencoderKL, DDIMScheduler, LCMScheduler
@@ -165,9 +171,12 @@ def load_painter(size):
     from hy3dgen.texgen.utils.multiview_utils import Multiview_Diffusion_Net
     from transformers import CLIPImageProcessor, CLIPTextModel, CLIPTokenizer
 
-    from .finish import fill_unpainted
+    from .closeup import blend, crop_reference, cut, stamp, starting_from
+    from .finish import fill_unpainted, pad
 
     class StagedPaint(Hunyuan3DPaintPipeline):
+        source, closeups, strokes = None, (), ()
+
         def load_models(self):
             root = Path(self.config.multiview_ckpt_path)
             half = {"torch_dtype": torch.float16}
@@ -193,10 +202,63 @@ def load_painter(size):
             points, faces, uv, uv_faces = self.render.get_mesh()
             if not np.array_equal(faces, uv_faces):
                 raise RuntimeError("The painter returned separate UV indices")
-            image = fill_unpainted(
-                texture.cpu().numpy(), mask > 0, points, faces, uv * [1, -1] + [0, 1]
-            )
+            uv = uv * [1, -1] + [0, 1]
+            image = fill_unpainted(texture.cpu().numpy(), mask > 0, points, faces, uv)
+            model = np.asarray(self.render.mesh_copy.vertices)
+            # First as a hint for the close-ups, then again because they wash out small things.
+            image = stamp(image, self.strokes, model, faces, uv)
+            for closeup in self.closeups:
+                detail, seen = self.paint_closeup(image, model, faces, closeup)
+                image = blend(image, detail, seen, model, faces, uv, closeup)
+            if len(self.closeups):
+                image = stamp(image, self.strokes, model, faces, uv)
+            if len(self.closeups) or len(self.strokes):
+                image = pad(image, faces, uv).astype(np.float32)
             return torch.from_numpy(image).float().to(texture.device)
+
+        def views_of(self, texture, elevations, azimuths):
+            """The current paint, seen by the painter's cameras on its usual gray."""
+            render, pictures = self.render, []
+            colors = torch.from_numpy(texture).float().to("cuda").permute(2, 0, 1)[None]
+            for elevation, azimuth in zip(elevations, azimuths):
+                _, clip = render.get_pos_from_mvp(elevation, azimuth, None, None)
+                hits, _ = render.raster_rasterize(clip, render.pos_idx, resolution=[VIEW_SIZE] * 2)
+                at, _ = render.raster_interpolate(render.vtx_uv[None], hits, render.uv_idx)
+                view = torch.nn.functional.grid_sample(colors, at * 2 - 1, align_corners=False)[0]
+                view = torch.where(hits[0, ..., -1] > 0, view, 0.5).permute(1, 2, 0)
+                pictures.append(Image.fromarray((view.clamp(0, 1) * 255).round().byte().cpu().numpy()))
+            return pictures
+
+        def paint_closeup(self, texture, model, faces, closeup):
+            part = cut(model, faces, closeup)
+            if not len(part):
+                raise ValueError(f"The close-up {tuple(closeup)} is empty")
+            render, config = self.render, self.config
+            whole = render.vtx_pos, render.pos_idx, render.uv_idx
+            elevations, azimuths = config.candidate_camera_elevs, config.candidate_camera_azims
+            # The renderer's axes are -x, z, -y of the model.
+            place = (model - closeup[:3]) * [-1, -1, 1] / closeup[3] * 0.5
+            try:
+                render.vtx_pos = torch.from_numpy(place[:, [0, 2, 1]]).float().to(whole[0]).contiguous()
+                render.pos_idx = render.uv_idx = torch.from_numpy(part).to(whole[1]).contiguous()
+                maps = self.render_normal_multiview(elevations, azimuths)
+                maps += self.render_position_multiview(elevations, azimuths)
+                cameras = [
+                    {0: 12 + (a // 30 + 9) % 12, -90: 36 + (a // 30 + 9) % 12 // 3, 90: 40 + (a // 30 + 9) % 12 // 3}[e]
+                    for a, e in zip(azimuths, elevations)
+                ]
+                part = [crop_reference(self.source, model, closeup, VIEW_SIZE)]
+                now = self.views_of(texture, elevations, azimuths)
+                painter = self.models["multiview_model"]
+                with starting_from(painter.pipeline, now, CLOSEUP_SKIP):
+                    views = painter(part, maps, cameras)
+                views = [view.resize((config.render_size,) * 2) for view in views]
+                texture, seen = self.bake_from_multiview(
+                    views, elevations, azimuths, config.candidate_view_weights, method=config.merge_method
+                )
+            finally:
+                render.vtx_pos, render.pos_idx, render.uv_idx = whole
+            return texture.cpu().numpy(), seen.squeeze(-1).cpu().numpy()
 
     return StagedPaint(config)
 

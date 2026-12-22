@@ -43,6 +43,9 @@ class FindTests(unittest.TestCase):
         self.assertIn("No name or tag matches", out)
         self.assertIn("castle", out)
 
+    def test_work_files_stay_out_of_the_image_gallery(self):
+        self.assertNotIn("output", refine.WORK.parts)
+
     def test_clear_errors(self):
         code, _, err = self.run_command("open", "castle")
         self.assertEqual(code, 1)

@@ -98,6 +98,16 @@ def fill_unpainted(image, painted, points, faces, uv):
     return result
 
 
+def pad(image, faces, uv):
+    """Repeat the colors at the edge of each chart around it, so that no seam shows."""
+    from scipy.ndimage import distance_transform_edt
+
+    used = np.zeros(image.shape[:2], bool)
+    for at, _, _ in texels(uv, faces, len(image)):
+        used[at] = True
+    return image[tuple(distance_transform_edt(~used, return_distances=False, return_indices=True))]
+
+
 def smooth_normals(positions, faces):
     """Area-weighted normals, shared by the vertices that a UV seam splits."""
     _, shared = np.unique(positions, axis=0, return_inverse=True)

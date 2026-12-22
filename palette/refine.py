@@ -10,7 +10,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-ASSETS, WORK = Path("assets"), Path("output/refine")
+ASSETS, WORK = Path("assets"), Path("refine")
 SUFFIX = "-refined"
 TEMPLATE = '''"""Edits for {name}. They always start from the clean surface, so this file is the whole recipe."""
 
@@ -103,7 +103,14 @@ def sculpt(args):
     runpy.run_path(str(folder / "sculpt.py"))["sculpt"](s)
     if not np.isfinite(s.points).all() or len(s.points) != len(s.density):
         raise ValueError("The script broke the mesh: points or density values are missing or not finite")
-    np.savez(folder / "shape.npz", points=s.points, faces=s.faces, density=s.density)
+    np.savez(
+        folder / "shape.npz",
+        points=s.points,
+        faces=s.faces,
+        density=s.density,
+        closeups=np.reshape(s.closeups, (-1, 4)),
+        strokes=np.reshape(s.strokes, (-1, 10)),
+    )
     reach = np.abs(s.points).max()
     print(f"Sculpted: {len(s.points):,} points, {len(s.points) - start:,} of them new, extent {reach:.2f}")
 
@@ -181,13 +188,17 @@ def publish(args):
     options = read_record(ASSETS / origin / "asset.json")["options"]
     with np.load(folder / "shape.npz") as data:
         points, faces, density = data["points"], data["faces"], data["density"]
+        closeups, strokes = (data[key] if key in data else () for key in ("closeups", "strokes"))
     surface = Clean(points, vertex_normals(points, faces), faces, 0, 0)
     faces_wanted = args.max_faces or options["max_faces"]
     mesh = reduce(surface, density, faces_wanted) if density.any() else mesh_for_paint(surface, faces_wanted)
     with Image.open(folder / "source.png") as image:
-        reference = plain_reference(image)
+        source = image.convert("RGBA")
+    reference = plain_reference(source)
     print("Painting", flush=True)
-    textured = load_painter(TEXTURE_SIZE)(mesh=mesh, image=reference)
+    painter = load_painter(TEXTURE_SIZE)
+    painter.source, painter.closeups, painter.strokes = source, closeups, strokes
+    textured = painter(mesh=mesh, image=reference)
     export_painted(folder / "result.glb", surface, textured)
 
     root, name = ASSETS.resolve(), origin.removesuffix(SUFFIX) + SUFFIX

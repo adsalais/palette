@@ -27,7 +27,7 @@ The original asset is never modified. The result is a separate asset named `<nam
 
     .venv/bin/palette asset open NAME
 
-This creates `output/refine/NAME/` with `source.png`, `sculpt.py` and `shape.png` (the source
+This creates `refine/NAME/` with `source.png`, `sculpt.py` and `shape.png` (the source
 image beside front, left and back views). If a `-refined` version exists, open that name: its
 earlier edits come back in `sculpt.py`.
 
@@ -54,7 +54,7 @@ painted in the source image is a clue to a form, not something to keep:
 
 ## 3. Sculpt
 
-Edit `sculpt(s)` in `output/refine/NAME/sculpt.py`. It always starts from the clean surface, so
+Edit `sculpt(s)` in `refine/NAME/sculpt.py`. It always starts from the clean surface, so
 the file is the whole recipe: change numbers and run again, instead of adding corrections on
 top. The brushes are documented in `palette/mesh/sculpt.py`; read it first.
 
@@ -77,12 +77,22 @@ Lessons that save a pass:
 - Call `s.detail(region)` on the face, hands and feet. They get about three times their share
   of the final triangles.
 
+Two calls act on the paint, not the shape:
+
+- `s.closeup(center, size)` paints a cube of half-width `size` a second time, large. Always use it
+  on the face, with the whole head and a little neck inside. It adds about 25 seconds, and it
+  keeps the colors of the first paint: it sharpens, it does not invent.
+- `s.color(center, radii, rgb)` paints an ellipsoid of color by hand. The painter leaves small
+  things skin-colored, so eyes always need it: the white, the iris, the pupil, then a row of dark
+  strokes over the top of the iris for the upper lid. Without that lid the subject looks
+  surprised. Take the colors from the source image, a little muted.
+
 Look at every pass from the front and from 30 degrees. Two or three passes are normal. Stop when
 nothing obvious is wrong. Do not chase perfection: the user reviews it.
 
 ## 4. Publish
 
-Painting needs the GPU, so the studio must not be building. It takes about a minute.
+Painting needs the GPU, so the studio must not be building. It takes about two minutes.
 
     .venv/bin/palette asset publish NAME
 
