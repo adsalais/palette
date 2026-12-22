@@ -166,6 +166,38 @@ class BatchTests(unittest.TestCase):
         self.assertEqual((asset["id"], asset["tags"]), ("a", ["final"]))
         self.assertEqual(len(list(self.app.assets.glob(".replaced-a-*/a.glb"))), 1)
 
+    def test_rename_moves_the_folder_and_its_files(self):
+        ids = self.library("a.png", "b.png")
+        self.build(ids=ids)
+        self.wait()
+        self.app.batches.tag("a", ["final"])
+        code, asset = exchange(self.app, "/api/assets/rename", {"id": "a", "name": " Red  dwarf "})
+        self.assertEqual((code, asset["id"], asset["tags"], asset["source"]), (200, "Red dwarf", ["final"], "a.png"))
+        folder = self.app.assets / "Red dwarf"
+        self.assertEqual(
+            sorted(p.name for p in folder.iterdir()),
+            ["Red dwarf-preview.png", "Red dwarf.glb", "Red dwarf.png", "Red dwarf.svo.npz", "asset.json"],
+        )
+        self.assertFalse((self.app.assets / "a").exists())
+        self.assertEqual(exchange(self.app, "/asset/Red%20dwarf/Red%20dwarf.glb"), (200, b"glb"))
+        # Building the image again keeps the chosen name.
+        with patch.object(batches, "trash", lambda paths: shutil.rmtree(paths[0])):
+            self.build(ids=ids[:1])
+            self.wait()
+        self.assertEqual(sorted(a["id"] for a in self.assets()), ["Red dwarf", "b"])
+
+    def test_a_refused_rename_changes_nothing(self):
+        self.build(ids=self.library("a.png", "b.png"))
+        self.wait()
+        (self.app.assets / "a" / "c.png").write_bytes(b"mine")
+        before = sorted(self.app.assets.rglob("*"))
+        for name in ("b", "c", "", ".hidden", "../x", "x/y", "x.", "_x", "x" * 81, None, 5):
+            with self.subTest(name=name):
+                self.assertEqual(exchange(self.app, "/api/assets/rename", {"id": "a", "name": name})[0], 400)
+        self.assertEqual(exchange(self.app, "/api/assets/rename", {"id": "../a", "name": "x"})[0], 400)
+        self.assertEqual(sorted(self.app.assets.rglob("*")), before)
+        self.assertEqual((self.app.assets / "a" / "c.png").read_bytes(), b"mine")
+
     def test_a_failed_save_keeps_the_old_asset_and_the_new_files(self):
         ids = self.library("a.png")
         self.build(ids=ids)

@@ -117,6 +117,16 @@ $("#assetTagInput").onkeydown = event => {
   if (!viewing.tags.includes(name)) saveAssetTags(viewing, [...viewing.tags, name]);
 };
 $("#assetDelete").onclick = () => deleteAsset(viewing);
+$("#assetRename").onclick = async () => {
+  const asset = viewing, name = prompt("New name for this asset, its folder and its files:", asset.id)?.trim();
+  if (!name || name === asset.id) return;
+  try {
+    const renamed = await request("assets/rename", {id:asset.id, name});
+    await refresh();
+    if (viewing === asset) await openAsset(renamed);
+    toast("Renamed to "+renamed.id+".");
+  } catch (reason) {$("#assetStats").textContent = reason.message || String(reason);}
+};
 let submitting = false;
 async function submitAssets(payload) {
   if (submitting) return false;
@@ -212,7 +222,7 @@ async function openAsset(asset) {
   }));
   $("#assetTagInput").value = "";
   assetTags(asset);
-  $("#assetDialog").showModal();
+  if (!$("#assetDialog").open) $("#assetDialog").showModal();
   if (versions.length) showVersion(versions[0]);
 }
 $("#assetDialog").onclose = () => {$("#assetStage").replaceChildren(); viewing = null;};

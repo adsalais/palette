@@ -30,6 +30,7 @@ MAX_IMAGES = 64
 RESOLUTION = 512
 # The painter draws six 512 px views. A 512 atlas loses part of them, 2048 adds nothing visible.
 TEXTURE_SIZE = 1024
+ASSET_NAME = re.compile(r"[^\W_](?:[\w .-]{0,78}[\w-])?")
 BATCH = re.compile(r"\d{8}-\d{6}-[0-9a-f]{6}")
 MIME = {
     ".png": "image/png",
@@ -196,6 +197,17 @@ def entry(path):
     except OSError:
         return None
     return {"path": path.name, "size": stat.st_size, "version": stat.st_mtime_ns}
+
+
+def filenames(name, suffix=".png"):
+    """Files of an asset are named after its folder, so they stay recognizable once copied elsewhere."""
+    return {
+        "octree": f"{name}.svo.npz",
+        "textured": f"{name}.glb",
+        "ply": f"{name}.ply",
+        "image": f"{name}{suffix}",
+        "preview": f"{name}-preview.png",
+    }
 
 
 class Batches:
@@ -370,13 +382,7 @@ class Batches:
             n += 1
             name = f"{stem}-{n}"
         dest = self.root / name
-        names = {
-            "octree": f"{name}.svo.npz",
-            "textured": f"{name}.glb",
-            "ply": f"{name}.ply",
-            "image": f"{name}{files['image'].suffix}" if files["image"] else "",
-            "preview": f"{name}-preview.png",
-        }
+        names = filenames(name, files["image"].suffix if files["image"] else "")
         moves = {names[k]: files[k] for k in names if files[k]}
         saved = {k: names[k] for k in names if files[k]}
         # The outputs stay in the build until the asset is complete, so a full disk loses nothing.
@@ -521,6 +527,39 @@ class Batches:
             path = self.asset(name) / "asset.json"
             save_record(path, read_record(path) | {"tags": tags})
         return tags
+
+    def rename(self, name, new):
+        """Rename an asset with its folder and files. Building its image again keeps the new name."""
+        new = " ".join(new.split()) if isinstance(new, str) else ""
+        if not ASSET_NAME.fullmatch(new):
+            raise ValueError("Use up to 80 letters, digits, spaces, dots, dashes or underscores, starting with a letter or digit.")
+        with self.lock:
+            folder = self.asset(name)
+            if new == name:
+                return new
+            if (self.root / new).exists():
+                raise ValueError(f"There is already a 3D asset named {new}.")
+            record = read_record(folder / "asset.json")
+            files = {k: v for k, v in record["files"].items() if v and Path(v).name == v and (folder / v).is_file()}
+            wanted = filenames(new, Path(files.get("image", "")).suffix)
+            moves = {files[k]: wanted[k] for k in files if k in wanted and files[k] != wanted[k]}
+            linked = []
+            # Both names exist until the record is saved, so an interruption leaves a working asset.
+            try:
+                for old, target in moves.items():
+                    os.link(folder / old, folder / target)
+                    linked.append(folder / target)
+                save_record(folder / "asset.json", record | {"files": files | {k: wanted[k] for k in files if k in wanted}})
+            except BaseException as exc:
+                for path in linked:
+                    path.unlink(missing_ok=True)
+                if isinstance(exc, FileExistsError):
+                    raise ValueError(f"The folder already contains {Path(exc.filename2).name}.") from exc
+                raise
+            for old in moves:
+                (folder / old).unlink(missing_ok=True)
+            folder.rename(self.root / new)
+        return new
 
     def file(self, name, filename):
         folder = self.asset(name)

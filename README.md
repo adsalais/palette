@@ -24,6 +24,8 @@ If `nvcc --version` shows a release older than 12.4, install `g++-12` instead of
 
 `nvcc` and `g++` are only needed for textures. Skip them with `./install.sh --no-texture`.
 
+[Rust](https://rustup.rs) 1.82 or later builds the tools that refine and animate assets. Skip them with `--no-refine`.
+
 ## Install
 
 ```bash
@@ -39,17 +41,19 @@ The installer first checks that the tools above are present, then skips whatever
 |---|---|---|
 | Python packages, including PyTorch | prebuilt | about 6 GB on disk |
 | Texture rasterizer | **compiled on your machine**, about a minute | sources only |
+| Sculta and BoneDry, mesh and animation tools | **compiled on your machine**, about two minutes | sources only |
 | Image engine, stable-diffusion.cpp Vulkan | prebuilt, pinned, checked by SHA-256 | 49 MB |
 | Image model, FLUX.2 Klein 4B Q4 with its text encoder and VAE | weights | 5.4 GB |
 | Background removal, ISNet | weights | 0.2 GB |
 | Shape model, Hunyuan3D 2.0 | weights, **packed to FP4 on your machine** | 4.9 GB |
 | Texture models, Hunyuan3D Paint 2.0 Turbo | weights | 13.4 GB |
 
-The rasterizer is the only part that has to be compiled.
+Only the rasterizer, Sculta and BoneDry have to be compiled.
 
 | Option | Effect |
 |---|---|
 | `--no-texture` | No texture models, no compiler. Assets are octrees, with an optional PLY mesh |
+| `--no-refine` | No Sculta and BoneDry, no Rust |
 | `--image-model klein-q5` | Larger image model instead of Q4 |
 | `--shape-model 2.1` or `mini` | Another Hunyuan3D shape model |
 | `--quant fp8` | Higher precision shape model, more memory |
@@ -60,7 +64,7 @@ The rasterizer is the only part that has to be compiled.
 1. **Get images.** Write a prompt in **Create**, or choose **Add your own images** (dropping files on the page also works). **Edit** changes an existing image from an instruction. Everything lands in the **Images** tab.
 2. **Star** the ones you like. **Starred** shows only those.
 3. **Make 3D** on a card builds that image. **Make 3D · N starred** builds every starred image that has no 3D asset yet. **Select** does the same for any selection. Builds start right away.
-4. **Look at the result** in **3D assets**: turn it around, tag it, download its files.
+4. **Look at the result** in **3D assets**: turn it around, tag it, download its files. **Rename** also renames its folder and files, so it is easy to refer to. The source image keeps its name.
 
 Images and builds share one queue, so you can keep adding work while something runs.
 
@@ -100,7 +104,7 @@ assets/dwarf/
 | `inputs/` | Images you added. Subfolders are not read |
 | `output/` | Generated images with their settings, plus tags and stars |
 | `assets/` | One folder per source image. Unfinished builds stay in `assets/.work/` until they complete |
-| `weights/`, `sd/`, `.vendor/` | Image models, image engine, Hunyuan3D sources |
+| `weights/`, `sd/`, `.vendor/` | Image models, image engine, Hunyuan3D sources, Sculta and BoneDry |
 | `~/.cache/huggingface`, `~/.cache/hy3d`, `~/.cache/palette` | Hunyuan3D weights, the packed copy, background removal |
 
 Use other folders with `./palette.sh --inputs DIR --output DIR --assets DIR`. Other options: `--port`, `--no-open`, and `--private` on a shared computer.
@@ -126,6 +130,13 @@ uv run --no-sync palette image run -p "One clay jug on white"
 uv run --no-sync palette mesh run inputs/lamp.png --mesh
 ```
 
+The bundled [Sculta](https://github.com/wrong-nebula/sculta) and [BoneDry](https://github.com/wrong-nebula/bonedry) run with `palette tool`:
+
+```bash
+uv run --no-sync palette tool sculta spec
+uv run --no-sync palette tool bonedry spec
+```
+
 Ready-made workflows are kept in `tests/images/examples/` and `tests/mesh/examples/`. Copy them before running them, because their paths are relative to the copy:
 
 ```bash
@@ -140,7 +151,7 @@ uv run --no-sync palette mesh examples --output examples-mesh
 | `palette/studio/` | Web server, job queue, 3D builds and the page itself (`static/`) |
 | `palette/images/` | Image generation, library, tags and stars |
 | `palette/mesh/` | Shapes, octrees, painting. Runs as separate processes to free memory between stages |
-| `palette/setup.py`, `scripts/` | Installer |
+| `palette/setup.py`, `palette/tools.py`, `scripts/` | Installer, Sculta and BoneDry |
 
 The tests need no GPU and no weights:
 
@@ -150,5 +161,7 @@ The tests need no GPU and no weights:
 ```
 
 ## License
+
+Sculta is GPL-3.0-or-later and BoneDry is MIT or Apache-2.0. Palette builds them from their own sources and runs them as separate programs.
 
 Hunyuan3D is covered by Tencent's own license, not an open source one. It limits commercial use and states that it does not apply in the European Union, the United Kingdom and South Korea. Read `.vendor/Hunyuan3D-2/LICENSE` before you use or share the results.

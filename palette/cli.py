@@ -4,12 +4,13 @@ import argparse
 import sys
 from pathlib import Path
 
-USAGE = """usage: palette {setup,web,image,mesh} ...
+USAGE = """usage: palette {setup,web,image,mesh,tool} ...
 
   setup   download the engine and quantized models, then prepare textures
   web     open the studio: create or import images, star them, build 3D assets
   image   generate or edit reference images (setup, fetch, probe, run, edit, ...)
   mesh    build octrees and meshes from images (setup, run, paint, lod, demo, ...)
+  tool    run a bundled tool that refines or animates assets (sculta, bonedry)
 
 Add --help after a command for its options."""
 
@@ -48,6 +49,10 @@ def main(argv=None):
         return run(argv)
     if command == "mesh":
         from .mesh.cli import entrypoint as run
+
+        return run(argv)
+    if command == "tool":
+        from .tools import main as run
 
         return run(argv)
     if command == "web":

@@ -29,9 +29,17 @@ class SetupTests(unittest.TestCase):
 
     def test_compiler_is_optional_without_textures_or_when_built(self):
         for argv, loads in ((["--no-texture", "--dry-run"], False), (["--dry-run"], True)):
-            code, output, _ = self.run_setup(*argv, tools=("nvidia-smi",), loads=loads)
+            code, output, _ = self.run_setup(*argv, tools=("nvidia-smi", "cargo"), loads=loads)
             self.assertEqual((code, "Missing" in output), (0, False))
             self.assertEqual("rasterizer" in output, loads)
+
+    def test_rust_is_only_needed_for_the_refine_tools(self):
+        with patch.object(setup, "refine_tools_ready", lambda: False):
+            _, output, _ = self.run_setup("--dry-run", tools=("nvidia-smi",), loads=True)
+            self.assertIn("rustup.rs", output)
+            _, output, _ = self.run_setup("--dry-run", "--no-refine", tools=("nvidia-smi",), loads=True)
+            self.assertNotIn("Missing", output)
+            self.assertNotIn("BoneDry", output)
 
     def test_a_module_that_does_not_load_is_rebuilt(self):
         with (

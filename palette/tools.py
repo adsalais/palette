@@ -1,0 +1,81 @@
+"""Build the command line tools that refine and animate finished assets.
+
+Each is compiled from a pinned commit into .vendor/bin with its own lockfile. The sources stay
+next to it, because they hold the documentation of that exact version.
+"""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from .mesh.models import VENDOR, checkout
+
+# name: (repository, commit, cargo package)
+TOOLS = {
+    "sculta": (
+        "https://github.com/wrong-nebula/sculta.git",
+        "9a2e4cae299dc2794b34b282cd5c72e62dec73b4",
+        "sculta-cli",
+    ),
+    "bonedry": (
+        "https://github.com/wrong-nebula/bonedry.git",
+        "d9e347466d24891163e0ead9c23fe6a5d262b4a3",
+        "bonedry-cli",
+    ),
+}
+
+
+def binary(name):
+    return VENDOR / "bin" / name
+
+
+def source(name):
+    return VENDOR / f"{name}-{TOOLS[name][1][:10]}"
+
+
+def ready(name):
+    """A binary of an older pinned commit counts as missing."""
+    stamp = binary(name).with_suffix(".commit")
+    return binary(name).is_file() and stamp.is_file() and stamp.read_text().strip() == TOOLS[name][1]
+
+
+def build(name):
+    if ready(name):
+        print(f"  Keeping {binary(name)}")
+        return
+    url, commit, package = TOOLS[name]
+    if not source(name).is_dir():
+        VENDOR.mkdir(parents=True, exist_ok=True)
+        checkout(source(name), url, commit)
+    print(f"  Compiling {name}", flush=True)
+    folder = binary(name).parent
+    folder.mkdir(parents=True, exist_ok=True)
+    # Build files take several hundred MB, so they are not kept.
+    with tempfile.TemporaryDirectory(dir=VENDOR, prefix=".cargo-") as target:
+        subprocess.run(
+            ["cargo", "build", "--quiet", "--release", "--locked", "--package", package],
+            cwd=source(name),
+            env=os.environ | {"CARGO_TARGET_DIR": target},
+            check=True,
+        )
+        staged = Path(target) / f"{name}.new"
+        shutil.copy2(Path(target) / "release" / name, staged)
+        staged.replace(binary(name))
+    subprocess.run([binary(name), "--version"], check=True, stdout=subprocess.DEVNULL)
+    binary(name).with_suffix(".commit").write_text(commit + "\n")
+    print(f"  Installed {binary(name)}")
+
+
+def main(argv):
+    """Run a tool with the given arguments, e.g. `palette tool bonedry spec`."""
+    if not argv or argv[0] not in TOOLS:
+        print(f"usage: palette tool {{{','.join(TOOLS)}}} ...", file=sys.stderr)
+        return 0 if argv and argv[0] in ("-h", "--help") else 2
+    name, *rest = argv
+    if not ready(name):
+        print(f"palette: {name} is not built. Run ./install.sh", file=sys.stderr)
+        return 1
+    return subprocess.run([binary(name), *rest]).returncode

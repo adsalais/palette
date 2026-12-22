@@ -116,6 +116,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(202, app.build_assets(data, revision))
             if path == "/api/assets/delete":
                 return self.send(200, app.delete_asset(data.get("id"), revision))
+            if path == "/api/assets/rename":
+                return self.send(200, app.rename_asset(data.get("id"), data.get("name"), revision))
             if path == "/api/assets/discard":
                 return self.send(200, app.discard_build(data.get("id"), revision))
             if path == "/api/assets/tags":

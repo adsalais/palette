@@ -489,6 +489,10 @@ class Studio:
         self.batches.delete(name)
         return {}
 
+    def rename_asset(self, name, new, revision):
+        self.validate(revision)
+        return self.batches.describe(self.batches.rename(name, new))
+
     def discard_build(self, key, revision):
         self.validate(revision)
         with self.lock:

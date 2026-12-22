@@ -60,6 +60,16 @@ def vendor_directory():
 VENDOR = vendor_directory()
 
 
+def checkout(dest, url, revision):
+    """Fetch one commit without its history. An interrupted download leaves nothing behind."""
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        src = Path(tmp) / dest.name
+        subprocess.run(["git", "init", "-q", src], check=True)
+        subprocess.run(["git", "-C", src, "fetch", "--depth=1", url, revision], check=True)
+        subprocess.run(["git", "-C", src, "checkout", "--detach", "FETCH_HEAD"], check=True)
+        src.rename(dest)
+
+
 def setup(projects=None):
     VENDOR.mkdir(parents=True, exist_ok=True)
     for project in projects or REVISIONS:
@@ -68,23 +78,7 @@ def setup(projects=None):
         if dest.exists():
             print(f"Keeping existing checkout {dest}")
             continue
-        with tempfile.TemporaryDirectory(dir=VENDOR) as tmp:
-            src = Path(tmp) / project
-            subprocess.run(["git", "init", "-q", src], check=True)
-            subprocess.run(
-                [
-                    "git",
-                    "-C",
-                    src,
-                    "fetch",
-                    "--depth=1",
-                    f"https://github.com/Tencent-Hunyuan/{project}.git",
-                    revision,
-                ],
-                check=True,
-            )
-            subprocess.run(["git", "-C", src, "checkout", "--detach", "FETCH_HEAD"], check=True)
-            src.rename(dest)
+        checkout(dest, f"https://github.com/Tencent-Hunyuan/{project}.git", revision)
 
 
 def upstream(model):
