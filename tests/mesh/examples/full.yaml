@@ -105,6 +105,10 @@ texture:
   # and source previews. The textured LODs work with either value.
   store_voxel_colors: false
 
+  # Remove shadows from the reference before painting. Helps photos with hard light,
+  # but can shift the colors of drawings.
+  remove_light: false
+
   # Optional directory containing the original images. run uses inputs by default.
   # references: ../inputs
 

@@ -234,7 +234,7 @@ lod_previews: false
 texture: {size: 512, max_faces: 12000, store_voxel_colors: true}
 """)
             cli.main(["--config", str(config)])
-            self.assertEqual(events, ["fp16", "exit", "decode", "exit", "delight", "exit", "paint", "exit"])
+            self.assertEqual(events, ["fp16", "exit", "decode", "exit", "paint", "exit"])
             root = base / "out" / "mini"
             self.assertEqual(len(list(root.rglob("*.glb"))), 2)
             for path in root.glob("32/*.svo.npz"):
@@ -248,6 +248,8 @@ texture: {size: 512, max_faces: 12000, store_voxel_colors: true}
             events.clear()
             cli.main(["--config", str(config)])
             self.assertNotIn("paint", events)
+            cli.main(["--config", str(config), "--remove-light"])
+            self.assertEqual(events[-4:], ["delight", "exit", "paint", "exit"])
 
     @unittest.skipUnless(importlib.util.find_spec("scipy"), "needs the paint extra")
     def test_large_face_beats_eight_nearer_centroids(self):

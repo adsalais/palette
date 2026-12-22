@@ -38,7 +38,7 @@ PIPELINE = textwrap.dedent("""
         (base / f"{i.stem}.fp4.svo.npz").write_bytes(b"octree")
         row(stage="decode", item=str(i), resolution=512)
         if options["texture"]:
-            (base / f"{i.stem}.fp4.paint-1024.glb").write_bytes(b"glb")
+            (base / f"{i.stem}.fp4.paint-2048.glb").write_bytes(b"glb")
             (base / f"{i.stem}.fp4.png").write_bytes(b"colored")
             row(stage="paint", item=str(i))
     if mode == "stall":

@@ -94,7 +94,7 @@ def options(job, base, cli_args):
     if isinstance(job.get("texture"), dict):
         texture = job.pop("texture")
         if (
-            texture.keys() - {"size", "max_faces", "references", "store_voxel_colors"}
+            texture.keys() - {"size", "max_faces", "references", "store_voxel_colors", "remove_light"}
             or job.keys() & texture.keys()
         ):
             raise ValueError("Unknown or duplicate texture option")
@@ -139,6 +139,7 @@ def options(job, base, cli_args):
             "lod_previews",
             "rgb565",
             "remove_background",
+            "remove_light",
             "mesh",
             "force",
             "cpu_conditioner",

@@ -213,6 +213,12 @@ def parse(argv=None):
                 help="also store RGB in the octree for full-resolution previews and PLYs (default off)",
             )
             p.add_argument(
+                "--remove-light",
+                action=argparse.BooleanOptionalAction,
+                default=False,
+                help="remove shadows from the reference first; can shift its colors (default off)",
+            )
+            p.add_argument(
                 "--max-faces", type=positive, default=60000, help="triangle target for the painted copy"
             )
         if action == "paint":

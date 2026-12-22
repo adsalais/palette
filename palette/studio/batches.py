@@ -28,8 +28,8 @@ from ..images.images import digest, file_for, opened, read_record, save_record, 
 
 MAX_IMAGES = 64
 RESOLUTION = 512
-# The painter draws six 512 px views. A 512 atlas loses part of them, 2048 adds nothing visible.
-TEXTURE_SIZE = 1024
+# The painter draws six 768 px views. A smaller atlas would lose part of them.
+TEXTURE_SIZE = 2048
 ASSET_NAME = re.compile(r"[^\W_](?:[\w .-]{0,78}[\w-])?")
 BATCH = re.compile(r"\d{8}-\d{6}-[0-9a-f]{6}")
 MIME = {

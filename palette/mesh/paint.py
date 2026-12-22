@@ -18,22 +18,25 @@ from .surface import Surface, chunks, oct_decode
 PAINT_REPO = "tencent/Hunyuan3D-2"
 DELIGHT = "hunyuan3d-delight-v2-0"
 PAINT = "hunyuan3d-paint-v2-0-turbo"
+# The painter was trained at 512 px. At 768 faces and ornaments come out much sharper;
+# at 1024 the back starts to fall apart.
+VIEW_SIZE = 768
 
 
-def paint_weights():
+def paint_weights(delight=False):
     from huggingface_hub import snapshot_download
 
     return Path(
         snapshot_download(
             PAINT_REPO,
-            allow_patterns=[f"{DELIGHT}/*", f"{PAINT}/*"],
+            allow_patterns=[f"{PAINT}/*"] + [f"{DELIGHT}/*"] * delight,
             # The multi-view model reads its .bin weights and has no image encoder.
             ignore_patterns=[f"{PAINT}/unet/*.safetensors", f"{PAINT}/image_encoder/*"],
         )
     )
 
 
-def _paint_config(size):
+def _paint_config(size, delight=False):
     """Resolve only the files the two texture models read, without loading either."""
     import torch
 
@@ -44,15 +47,16 @@ def _paint_config(size):
         sys.path.insert(0, vendor)
     from hy3dgen.texgen.pipelines import Hunyuan3DTexGenConfig
 
-    root = paint_weights()
+    root = paint_weights(delight)
     config = Hunyuan3DTexGenConfig(str(root / DELIGHT), str(root / PAINT), PAINT)
-    config.render_size = config.texture_size = size
+    config.texture_size = size
+    config.render_size = max(size, 1024)
     return config
 
 
 def load_delight():
     """Remove baked-in lighting from references. Runs without the multi-view model."""
-    config = _paint_config(512)
+    config = _paint_config(512, delight=True)
     from hy3dgen.texgen.pipelines import Hunyuan3DPaintPipeline
     from hy3dgen.texgen.utils.dehighlight_utils import Light_Shadow_Remover
 
@@ -63,6 +67,71 @@ def load_delight():
     model.device = "cuda"
     model.pipeline.enable_model_cpu_offload()
     return lambda image: model(Hunyuan3DPaintPipeline.recenter_image(None, image))
+
+
+def plain_reference(image):
+    """Center the subject on white, as the painter expects, and leave its colors alone."""
+    if image.mode != "RGBA":
+        return image.convert("RGB")
+    box = image.getchannel("A").point(lambda a: 255 * (a > 30)).getbbox()
+    if box is None:
+        raise ValueError("The reference image is fully transparent")
+    subject = image.crop(box)
+    side = round(max(subject.size) * 1.4)
+    canvas = Image.new("RGBA", (side, side), "white")
+    canvas.alpha_composite(subject, ((side - subject.width) // 2, (side - subject.height) // 2))
+    return canvas.convert("RGB")
+
+
+def _read_reference_once(unet):
+    """Run the reference network once per image instead of at every step, then free its memory.
+
+    Its inputs never change between steps, so the result is identical. The network is kept
+    out of the module tree, because offloading would otherwise bring it back to the GPU.
+    """
+    import torch
+
+    reader = unet.unet_dual
+    del unet.unet_dual
+    seen = {}
+
+    def forward(sample, timestep, encoder_hidden_states, *args, **cond):
+        (views,), (latents,) = sample, cond["ref_latents"]
+        if seen.get("latents") is not cond["ref_latents"]:
+            unet.to("cpu")
+            reader.to("cuda")
+            features = {}
+            reader(
+                latents,
+                0,
+                encoder_hidden_states=unet.unet.learned_text_clip_ref.to("cuda").repeat(len(latents), 1, 1),
+                class_labels=cond["camera_info_ref"][0],
+                return_dict=False,
+                cross_attention_kwargs=dict(
+                    mode="w", num_in_batch=len(latents), condition_embed_dict=features
+                ),
+            )
+            reader.to("cpu")
+            torch.cuda.empty_cache()
+            unet.to("cuda")
+            seen.update(latents=cond["ref_latents"], features=features)
+        return unet.unet(
+            torch.cat((views, cond["normal_imgs"][0], cond["position_imgs"][0]), dim=1),
+            timestep,
+            encoder_hidden_states.repeat(len(views), 1, 1),
+            class_labels=cond["camera_info_gen"][0] + unet.max_num_ref_image,
+            return_dict=False,
+            cross_attention_kwargs=dict(
+                mode="r",
+                num_in_batch=len(views),
+                condition_embed_dict=seen["features"],
+                mva_scale=1.0,
+                ref_scale=1.0,
+            ),
+        )
+
+    unet.forward = forward
+    return unet
 
 
 def _multiview_unet(folder):
@@ -82,11 +151,11 @@ def _multiview_unet(folder):
     )
     state = {name: tensor.to(torch.float16) for name, tensor in saved.items()}
     unet.load_state_dict(state, strict=True, assign=True)
-    return unet.requires_grad_(False).eval()
+    return _read_reference_once(unet.requires_grad_(False).eval())
 
 
 def load_painter(size):
-    """Paint references that load_delight already cleaned. Never loads both models."""
+    """Paint prepared references. Never loads the light remover too."""
     config = _paint_config(size)
     import torch
     from diffusers import AutoencoderKL, DDIMScheduler, LCMScheduler
@@ -110,9 +179,10 @@ def load_painter(size):
             pipe.scheduler = LCMScheduler.from_config(pipe.scheduler.config, timestep_spacing="trailing")
             pipe.set_turbo(True)
             pipe.set_progress_bar_config(disable=True)
+            pipe.vae.enable_slicing()
             pipe.enable_model_cpu_offload()
             views = Multiview_Diffusion_Net.__new__(Multiview_Diffusion_Net)
-            views.device, views.view_size, views.pipeline = "cuda", 512, pipe
+            views.device, views.view_size, views.pipeline = "cuda", VIEW_SIZE, pipe
             self.models = {"delight_model": lambda image: image, "multiview_model": views}
 
     return StagedPaint(config)
@@ -270,6 +340,8 @@ def paint_settings(args, tree):
         transfer_version=2,
         # Changes when the exported geometry or its shading does.
         export_version=2,
+        view_size=VIEW_SIZE,
+        remove_light=args.remove_light,
         rgb565=args.rgb565 and args.store_voxel_colors,
     )
     if not args.store_voxel_colors:
@@ -307,9 +379,10 @@ def _references(args, paths, sources):
 
 
 def delight_batch(args, pending, folder):
-    clean = load_delight()
+    clean = load_delight() if args.remove_light else plain_reference
     for i, (key, src) in enumerate(pending.items(), 1):
-        print(f"Removing light {i}/{len(pending)}  {src}", flush=True)
+        if args.remove_light:
+            print(f"Removing light {i}/{len(pending)}  {src}", flush=True)
         try:
             with measure(args, "delight", item=src):
                 with Image.open(src) as image:
@@ -329,7 +402,10 @@ def paint_batch(args, paths, sources=None):
     pending = _references(args, paths, sources)
     with TemporaryDirectory() as tmp:
         if pending:
-            isolated(delight_batch, args, pending, Path(tmp))
+            if args.remove_light:
+                isolated(delight_batch, args, pending, Path(tmp))
+            else:
+                delight_batch(args, pending, Path(tmp))
         isolated(paint_trees, args, paths, sources, Path(tmp))
 
 
@@ -356,7 +432,7 @@ def paint_trees(args, paths, sources, cleaned):
         else:
             unlit = cleaned / f"{digest(src)}.png"
             if not unlit.is_file():
-                raise RuntimeError("Light removal failed for this reference. See the earlier error.")
+                raise RuntimeError("This reference could not be prepared. See the earlier error.")
             if pipe is None:
                 pipe = load_painter(args.size)
             print(f"Painting {path}", flush=True)

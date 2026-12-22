@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 from palette.mesh.albedo import _read_paint
-from palette.mesh.paint import export_painted
+from palette.mesh.paint import export_painted, plain_reference
 from palette.mesh.surface import extract
 
 
@@ -77,6 +77,19 @@ class FinishTests(unittest.TestCase):
         center = points[faces].mean(1)
         center /= np.linalg.norm(center, axis=1, keepdims=True)
         self.assertGreater((world * center).sum(1).min(), 0.99)
+
+
+class ReferenceTests(unittest.TestCase):
+    def test_reference_is_centered_on_white_with_its_own_colors(self):
+        image = Image.new("RGBA", (64, 40), (0, 255, 0, 0))
+        image.paste((10, 120, 200, 255), (4, 2, 24, 12))
+        result = plain_reference(image)
+        self.assertEqual((result.mode, result.size), ("RGB", (28, 28)))
+        pixels = np.asarray(result)
+        self.assertTrue((pixels[9:19, 4:24] == [10, 120, 200]).all())
+        self.assertTrue((pixels[:9] == 255).all() and (pixels[:, :4] == 255).all())
+        with self.assertRaisesRegex(ValueError, "transparent"):
+            plain_reference(Image.new("RGBA", (8, 8)))
 
 
 if __name__ == "__main__":
