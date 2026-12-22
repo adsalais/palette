@@ -139,7 +139,7 @@ def mesh_for_paint(tree, max_faces, vertices):
         process=False,
     )
     if len(mesh.faces) > max_faces:
-        mesh = mesh.simplify_quadric_decimation(face_count=max_faces)
+        mesh = mesh.simplify_quadric_decimation(face_count=max_faces, aggression=4)
     return mesh
 
 
@@ -254,12 +254,22 @@ def bake_colors(points, mesh):
     return rgb
 
 
+def export_painted(path, tree, mesh):
+    from .finish import save_painted
+
+    # trimesh keeps the UV origin at the bottom left.
+    uv = np.asarray(mesh.visual.uv) * [1, -1] + [0, 1]
+    save_painted(path, tree, mesh.vertices, mesh.faces, uv, mesh.visual.material.image)
+
+
 def paint_settings(args, tree):
     settings = dict(
         size=args.size,
         max_faces=args.max_faces,
         model="paint-2.0-turbo",
         transfer_version=2,
+        # Changes when the exported geometry or its shading does.
+        export_version=2,
         rgb565=args.rgb565 and args.store_voxel_colors,
     )
     if not args.store_voxel_colors:
@@ -362,7 +372,7 @@ def paint_trees(args, paths, sources, cleaned):
             tree.paint = settings
             # A stopped build must never leave half a file behind under the final name.
             partial = out.with_name(out.stem + ".partial.glb")
-            textured.export(str(partial))
+            export_painted(partial, tree, textured)
             partial.replace(out)
             tree.save(path, meta)
             print(f"Saved {out} and updated {path}", flush=True)

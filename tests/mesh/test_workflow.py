@@ -201,9 +201,7 @@ class ColorTests(unittest.TestCase):
 
         def fake_painter(size):
             events.append("paint")
-            return lambda mesh, image: SimpleNamespace(
-                export=lambda path: Path(path).write_bytes(b"fixture")
-            )
+            return lambda mesh, image: SimpleNamespace()
 
         def fake_delight():
             events.append("delight")
@@ -216,6 +214,7 @@ class ColorTests(unittest.TestCase):
             patch.object(paint, "load_painter", fake_painter),
             patch.object(paint, "load_delight", fake_delight),
             patch.object(paint, "mesh_for_paint", return_value=None),
+            patch.object(paint, "export_painted", lambda path, tree, mesh: path.write_bytes(b"fixture")),
             patch.object(paint, "bake_colors", side_effect=lambda p, m: np.full(p.shape, 127, np.uint8)),
         ):
             ctx.return_value.Process = InlineProcess

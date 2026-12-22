@@ -152,7 +152,7 @@ class GeometryQualityTests(unittest.TestCase):
             tree = extract(sphere, 32)
             original_hash = digest(ref)
             tree.save(path, {"source": ref.name, "sha256": original_hash, "model": "mini"})
-            painted = SimpleNamespace(export=lambda p: Path(p).write_bytes(b"synthetic"))
+            painted = SimpleNamespace()
             args = ["paint", str(path), "--references", tmp]
 
             def clean(args, pending, folder):
@@ -163,6 +163,7 @@ class GeometryQualityTests(unittest.TestCase):
                 patch("palette.mesh.pipeline.isolated", lambda target, *params: target(*params)),
                 patch.object(paint, "delight_batch", clean),
                 patch.object(paint, "mesh_for_paint", return_value=None),
+                patch.object(paint, "export_painted", lambda p, tree, mesh: p.write_bytes(b"synthetic")),
                 patch.object(paint, "load_painter", return_value=lambda **kwargs: painted) as load,
                 patch.object(paint, "bake_colors", side_effect=AssertionError("sampled voxels")),
                 patch.object(paint, "render", side_effect=AssertionError("gray preview")),

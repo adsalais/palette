@@ -192,12 +192,6 @@ class NormalBaker:
     """One spatial index per source, shared by every requested grid."""
 
     def __init__(self, source):
-        try:
-            from scipy.spatial import cKDTree
-        except ModuleNotFoundError as exc:
-            raise RuntimeError(
-                "Normal maps require SciPy. Install the lod extra or set --normal-map 0."
-            ) from exc
         # cKDTree keeps a contiguous float64 buffer. Populate it in place
         # rather than making separate full float32 and float64 position arrays.
         points = np.empty((len(source.codes), 3), np.float64)
@@ -207,6 +201,22 @@ class NormalBaker:
             points[part] *= 2 * BOUND / source.n
             points[part] -= BOUND
             self.normals[part] = oct_decode(source.normals[part])
+        self._index(points)
+
+    @classmethod
+    def from_surface(cls, tree):
+        baker = cls.__new__(cls)
+        baker.normals = oct_decode(tree.normals)
+        baker._index(np.asarray(tree.vertices(), np.float64))
+        return baker
+
+    def _index(self, points):
+        try:
+            from scipy.spatial import cKDTree
+        except ModuleNotFoundError as exc:
+            raise RuntimeError(
+                "Normal maps require SciPy. Install the lod extra or set --normal-map 0."
+            ) from exc
         self.index = cKDTree(points)
 
     def _sample(self, points, normal, radius):
