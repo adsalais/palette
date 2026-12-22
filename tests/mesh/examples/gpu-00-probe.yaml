@@ -1,0 +1,9 @@
+# No model downloads. Check a tiny FP16 layer and the actual FP4 and FP8 math paths.
+# This math check produces a report only. Image previews begin with gpu-01-mini.
+action: probe
+# Select your NVIDIA GPU. Use cpu only to check the PyTorch installation.
+device: cuda
+# Leave off for the baseline. Pass --fused to verify the optional Triton implementation too.
+fused: false
+# Append measurements in JSON Lines format, relative to this YAML file.
+report: ../assets/gpu-tests/probe.jsonl

@@ -1,0 +1,32 @@
+# This longer test generates 16 images. Start after one image and cache reuse work.
+action: run                          # Compare native batching with successive single requests.
+benchmark: true                      # Mark missing memory readings as inconclusive.
+model: klein-q4                      # Smaller checkpoint for initial capacity testing.
+profile: low                         # Reserve the GPU for denoising.
+vram_gib: 5                          # Managed GPU budget in GiB.
+ram_gib: 0                           # Automatic host weight management.
+tile_vae: true                       # Use the same VAE setting throughout.
+cache: true                          # Sequential requests can reuse weights within each trial.
+isolate_jobs: true                   # Each batch starts with a fresh engine for fair timing.
+continue_on_error: true              # A native batch failure still allows sequential trials.
+measure: true                        # Compare peak usage and seconds per image.
+size: 512                            # Keep the square resolution fixed.
+seed: 42                             # Starting seed. Sequential requests increment it by one.
+prompt: >-                           # Same text for every candidate.
+  One chestnut cow with two short cream horns. Full body in three-quarter view,
+  four separated hooves, space above the horns, soft light, white background.
+output: ../output/gpu-tests/08-batches        # Save candidates and paged review sheets.
+report: ../output/gpu-tests/08-batches.jsonl  # One row per batch, including failures.
+jobs:                                # Test both modes at each count.
+  - name: sequential-2               # Small sequential batch.
+    count: 2                         # Generate two images.
+    sequential: true                 # Make two single-image calls.
+  - name: native-2                   # Small native batch.
+    count: 2                         # Generate two images.
+    sequential: false                # Make one native batch request.
+  - name: sequential-6               # Default studio maximum, one image at a time.
+    count: 6                         # Generate six images.
+    sequential: true                 # Make six single-image calls.
+  - name: native-6                   # Default maximum as a native batch.
+    count: 6                         # Generate six images.
+    sequential: false                # Submit all six in one native request.

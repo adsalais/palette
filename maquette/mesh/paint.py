@@ -1,0 +1,398 @@
+"""Optional separate batch texture stage using Hunyuan3D Paint 2.0 Turbo."""
+
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from PIL import Image, ImageOps
+
+from . import storage
+from .files import OCTREE, metadata, needs_export
+from .metrics import measure, recover
+from .models import VENDOR, digest
+from .preview import render, render_textured
+from .surface import Surface, chunks, oct_decode
+
+
+PAINT_REPO = "tencent/Hunyuan3D-2"
+DELIGHT = "hunyuan3d-delight-v2-0"
+PAINT = "hunyuan3d-paint-v2-0-turbo"
+
+
+def paint_weights():
+    from huggingface_hub import snapshot_download
+
+    return Path(
+        snapshot_download(
+            PAINT_REPO,
+            allow_patterns=[f"{DELIGHT}/*", f"{PAINT}/*"],
+            # The multi-view model reads its .bin weights and has no image encoder.
+            ignore_patterns=[f"{PAINT}/unet/*.safetensors", f"{PAINT}/image_encoder/*"],
+        )
+    )
+
+
+def _paint_config(size):
+    """Resolve only the files the two texture models read, without loading either."""
+    import torch
+
+    if not torch.cuda.is_available():
+        raise RuntimeError("Paint requires CUDA and the compiled custom rasterizer.")
+    vendor = str(VENDOR / "Hunyuan3D-2")
+    if vendor not in sys.path:
+        sys.path.insert(0, vendor)
+    from hy3dgen.texgen.pipelines import Hunyuan3DTexGenConfig
+
+    root = paint_weights()
+    config = Hunyuan3DTexGenConfig(str(root / DELIGHT), str(root / PAINT), PAINT)
+    config.render_size = config.texture_size = size
+    return config
+
+
+def load_delight():
+    """Remove baked-in lighting from references. Runs without the multi-view model."""
+    config = _paint_config(512)
+    from hy3dgen.texgen.pipelines import Hunyuan3DPaintPipeline
+    from hy3dgen.texgen.utils.dehighlight_utils import Light_Shadow_Remover
+
+    # The stock constructor moves everything to config.device. Load on the CPU,
+    # then let Accelerate move individual components.
+    config.device = "cpu"
+    model = Light_Shadow_Remover(config)
+    model.device = "cuda"
+    model.pipeline.enable_model_cpu_offload()
+    return lambda image: model(Hunyuan3DPaintPipeline.recenter_image(None, image))
+
+
+def _multiview_unet(folder):
+    """Tencent's loader holds two FP32 copies (about 14.6 GB). Map the file and keep one in FP16."""
+    import json
+
+    import torch
+    from accelerate import init_empty_weights
+    from diffusers import UNet2DConditionModel
+    from hy3dgen.texgen.hunyuanpaint.unet.modules import UNet2p5DConditionModel
+
+    config = json.loads((folder / "config.json").read_text())
+    with init_empty_weights(include_buffers=False):
+        unet = UNet2p5DConditionModel(UNet2DConditionModel(**config))
+    saved = torch.load(
+        folder / "diffusion_pytorch_model.bin", map_location="cpu", mmap=True, weights_only=True
+    )
+    state = {name: tensor.to(torch.float16) for name, tensor in saved.items()}
+    unet.load_state_dict(state, strict=True, assign=True)
+    return unet.requires_grad_(False).eval()
+
+
+def load_painter(size):
+    """Paint references that load_delight already cleaned. Never loads both models."""
+    config = _paint_config(size)
+    import torch
+    from diffusers import AutoencoderKL, DDIMScheduler, LCMScheduler
+    from hy3dgen.texgen.hunyuanpaint.pipeline import HunyuanPaintPipeline
+    from hy3dgen.texgen.pipelines import Hunyuan3DPaintPipeline
+    from hy3dgen.texgen.utils.multiview_utils import Multiview_Diffusion_Net
+    from transformers import CLIPImageProcessor, CLIPTextModel, CLIPTokenizer
+
+    class StagedPaint(Hunyuan3DPaintPipeline):
+        def load_models(self):
+            root = Path(self.config.multiview_ckpt_path)
+            half = {"torch_dtype": torch.float16}
+            pipe = HunyuanPaintPipeline(
+                vae=AutoencoderKL.from_pretrained(root, subfolder="vae", **half),
+                text_encoder=CLIPTextModel.from_pretrained(root, subfolder="text_encoder", **half),
+                tokenizer=CLIPTokenizer.from_pretrained(root, subfolder="tokenizer"),
+                unet=_multiview_unet(root / "unet"),
+                scheduler=DDIMScheduler.from_pretrained(root, subfolder="scheduler"),
+                feature_extractor=CLIPImageProcessor.from_pretrained(root, subfolder="feature_extractor"),
+            )
+            pipe.scheduler = LCMScheduler.from_config(pipe.scheduler.config, timestep_spacing="trailing")
+            pipe.set_turbo(True)
+            pipe.set_progress_bar_config(disable=True)
+            pipe.enable_model_cpu_offload()
+            views = Multiview_Diffusion_Net.__new__(Multiview_Diffusion_Net)
+            views.device, views.view_size, views.pipeline = "cuda", 512, pipe
+            self.models = {"delight_model": lambda image: image, "multiview_model": views}
+
+    return StagedPaint(config)
+
+
+def reference(tree_path, directory, sources=None):
+    meta = metadata(tree_path)
+    if "source" not in meta:
+        raise ValueError(f"{tree_path} has no reference image")
+    name = Path(meta["source"]).name
+    src = directory / name if directory else (sources or {}).get(name)
+    if src is None or not src.is_file() or digest(src) != meta["sha256"]:
+        raise ValueError(f"Original image is missing or changed: {src}")
+    return src
+
+
+def mesh_for_paint(tree, max_faces, vertices):
+    import trimesh
+
+    mesh = trimesh.Trimesh(
+        vertices=vertices,
+        faces=np.concatenate(list(tree.triangles())),
+        vertex_normals=oct_decode(tree.normals),
+        process=False,
+    )
+    if len(mesh.faces) > max_faces:
+        mesh = mesh.simplify_quadric_decimation(face_count=max_faces)
+    return mesh
+
+
+def closest_uv(points, triangles, uv, *, distances=False, penalty=None):
+    """Project each point onto its nearest candidate face, including edge cases."""
+    a, b, c = np.moveaxis(triangles, 2, 0)
+    p = points[:, None, :]
+
+    def dot(u, v):
+        return np.einsum("...i,...i->...", u, v)
+
+    e, f, d = b - a, c - a, p - a
+    ee, ef, ff = dot(e, e), dot(e, f), dot(f, f)
+    de, df = dot(d, e), dot(d, f)
+    det = ee * ff - ef * ef
+    with np.errstate(divide="ignore", invalid="ignore"):
+        s = (de * ff - df * ef) / det
+        t = (df * ee - de * ef) / det
+    valid = (det > 0) & (s >= 0) & (t >= 0) & (s + t <= 1)
+    weights = np.stack((1 - s - t, s, t), axis=-1)
+    residual = d - np.where(valid, s, 0)[..., None] * e - np.where(valid, t, 0)[..., None] * f
+    dist = np.where(valid, dot(residual, residual), np.inf)
+    # A projection outside the triangle must land on one of the three segments.
+    for i, (start, end) in enumerate(((a, b), (b, c), (c, a))):
+        edge, v = end - start, p - start
+        u = np.clip(dot(v, edge) / np.maximum(dot(edge, edge), 1e-30), 0, 1)
+        diff = v - u[..., None] * edge
+        dsq = dot(diff, diff)
+        take = dsq < dist
+        weights[take] = 0
+        weights[..., i][take] = 1 - u[take]
+        weights[..., (i + 1) % 3][take] = u[take]
+        dist[take] = dsq[take]
+    if penalty is not None:
+        dist += penalty
+    index = np.arange(len(points)), dist.argmin(axis=1)
+    result = np.einsum("ij,ijk->ik", weights[index], uv[index])
+    return (result, np.sqrt(dist[index])) if distances else result
+
+
+def face_index(triangles):
+    from scipy.spatial import cKDTree
+
+    centers = triangles.mean(axis=1)
+    radii = np.linalg.norm(triangles - centers[:, None], axis=2).max(axis=1)
+    # A few long triangles must not inflate the search radius for the whole mesh.
+    bands = np.frexp(radii)[1]
+    groups = []
+    for band in np.unique(bands):
+        faces = np.flatnonzero(bands == band)
+        groups.append((faces, cKDTree(centers[faces]), np.nextafter(radii[faces].max(), np.inf)))
+    return sorted(groups, key=lambda group: -len(group[0]))
+
+
+def nearest_uv(points, triangles, texcoords, groups, *, facing=None):
+    best = np.full(len(points), np.inf)
+    result = np.empty((len(points), 2))
+    for faces, index, radius in groups:
+        nearest, _ = index.query(points)
+        active = np.flatnonzero(nearest < best + radius)
+        k = min(8, len(faces))
+        while len(active):
+            more = []
+            for part in chunks(len(active), max(1, 65536 // k)):
+                rows = active[part]
+                distance, local = index.query(points[rows], k=k)
+                ids = faces[local.reshape(len(rows), k)]
+                penalty = None
+                if facing is not None:
+                    normals, directions, radius2 = facing
+                    # A back-facing patch across a narrow gap may be slightly
+                    # closer. Nonnegative costs preserve the distance bound.
+                    dot = np.einsum("ij,ikj->ik", normals[rows], directions[ids])
+                    penalty = (dot < 0) * radius2
+                uv, d = closest_uv(
+                    points[rows], triangles[ids], texcoords[ids], distances=True, penalty=penalty
+                )
+                take = d < best[rows]
+                best[rows[take]] = d[take]
+                result[rows[take]] = uv[take]
+                # Any unseen face is at least d_k - radius away from this point.
+                if k < len(faces):
+                    more.append(rows[distance.reshape(len(rows), k)[:, -1] < best[rows] + radius])
+            if not more:
+                break
+            active = np.concatenate(more)
+            k = min(2 * k, len(faces))
+    return result
+
+
+def bake_colors(points, mesh):
+    """Transfer the painted UV atlas to the original, unsimplified surface vertices."""
+    faces = np.asarray(mesh.faces)
+    if not len(faces) or mesh.visual.uv is None or mesh.visual.material.image is None:
+        raise ValueError("The painter returned no textured geometry")
+    triangles = np.asarray(mesh.vertices, dtype=np.float64)[faces]
+    texcoords = np.asarray(mesh.visual.uv, dtype=np.float64)[faces]
+    groups = face_index(triangles)
+    image = np.asarray(mesh.visual.material.image.convert("RGB"))
+    h, w = image.shape[:2]
+    rgb = np.empty((len(points), 3), np.uint8)
+    for sl in chunks(len(points), 8192):
+        part = points[sl]
+        uv = nearest_uv(part, triangles, texcoords, groups).clip(0, 1)
+        x, y = uv[:, 0] * (w - 1), (1 - uv[:, 1]) * (h - 1)
+        i, j = x.astype(int), y.astype(int)
+        i1, j1 = np.minimum(i + 1, w - 1), np.minimum(j + 1, h - 1)
+        dx, dy = (x - i)[:, None], (y - j)[:, None]
+        top = image[j, i] * (1 - dx) + image[j, i1] * dx
+        bottom = image[j1, i] * (1 - dx) + image[j1, i1] * dx
+        rgb[sl] = np.rint(top * (1 - dy) + bottom * dy)
+    return rgb
+
+
+def paint_settings(args, tree):
+    settings = dict(
+        size=args.size,
+        max_faces=args.max_faces,
+        model="paint-2.0-turbo",
+        transfer_version=2,
+        rgb565=args.rgb565 and args.store_voxel_colors,
+    )
+    if not args.store_voxel_colors:
+        settings["store_voxel_colors"] = False
+    if tree.offset_bits == 0:
+        settings["reconstruction"] = args.reconstruction
+    return settings
+
+
+def paint_output(args, path):
+    return path.with_name(f"{path.name.removesuffix(OCTREE)}.paint-{args.size}.glb")
+
+
+def is_painted(args, path, tree):
+    return (
+        not args.force
+        and paint_output(args, path).is_file()
+        and (tree.rgb is not None) == args.store_voxel_colors
+        and tree.paint == paint_settings(args, tree)
+    )
+
+
+def _references(args, paths, sources):
+    """Unique references of the trees that still need paint. Errors resurface per tree later."""
+    pending = {}
+    for path in paths:
+        try:
+            tree = Surface.load(path, reconstruction="midpoint")
+            if len(tree.ids) and not is_painted(args, path, tree):
+                src = reference(path, args.references, sources)
+                pending[digest(src)] = src
+        except Exception as exc:
+            print(f"{path}: {exc}", file=sys.stderr)
+    return pending
+
+
+def delight_batch(args, pending, folder):
+    clean = load_delight()
+    for i, (key, src) in enumerate(pending.items(), 1):
+        print(f"Removing light {i}/{len(pending)}  {src}", flush=True)
+        try:
+            with measure(args, "delight", item=src):
+                with Image.open(src) as image:
+                    rgba = ImageOps.exif_transpose(image).convert("RGBA")
+                cleaned = clean(rgba)
+                cleaned.save(folder / f"{key}.tmp", format="PNG")
+                (folder / f"{key}.tmp").replace(folder / f"{key}.png")
+        except Exception as exc:
+            print(f"{src}: {exc}", file=sys.stderr)
+            recover()
+
+
+def paint_batch(args, paths, sources=None):
+    """Run each texture model in its own process, so its memory is returned before the next stage."""
+    from .pipeline import isolated
+
+    pending = _references(args, paths, sources)
+    with TemporaryDirectory() as tmp:
+        if pending:
+            isolated(delight_batch, args, pending, Path(tmp))
+        isolated(paint_trees, args, paths, sources, Path(tmp))
+
+
+def paint_trees(args, paths, sources, cleaned):
+    pipe = None
+
+    def paint_one(path, row):
+        nonlocal pipe
+        meta = metadata(path)
+        row.update(model=meta.get("model"), quant=meta.get("quant"))
+        name = path.name.removesuffix(OCTREE)
+        out = paint_output(args, path)
+        tree = Surface.load(path, reconstruction=args.reconstruction)
+        settings = paint_settings(args, tree)
+        row["resolution"] = tree.n
+        if not len(tree.ids):
+            print(f"Skipping {path} (uniform volume)")
+            row["status"] = "uniform"
+            return
+        src = reference(path, args.references, sources)
+        if is_painted(args, path, tree):
+            row["status"] = "cached"
+            print(f"Reusing {out}")
+        else:
+            unlit = cleaned / f"{digest(src)}.png"
+            if not unlit.is_file():
+                raise RuntimeError("Light removal failed for this reference. See the earlier error.")
+            if pipe is None:
+                pipe = load_painter(args.size)
+            print(f"Painting {path}", flush=True)
+            with Image.open(unlit) as image:
+                rgb = image.convert("RGB")
+            vertices = tree.vertices()
+            mesh = mesh_for_paint(tree, args.max_faces, vertices)
+            textured = pipe(mesh=mesh, image=rgb)
+            tree.rgb = bake_colors(vertices, textured) if args.store_voxel_colors else None
+            tree.rgb565 = settings["rgb565"]
+            if tree.rgb565:
+                tree.rgb = storage.read_rgb(storage.pack_rgb(tree.rgb, True), len(tree.ids))
+            tree.paint = settings
+            # A stopped build must never leave half a file behind under the final name.
+            partial = out.with_name(out.stem + ".partial.glb")
+            textured.export(str(partial))
+            partial.replace(out)
+            tree.save(path, meta)
+            print(f"Saved {out} and updated {path}", flush=True)
+            del mesh, textured, vertices
+        png, ply = path.with_name(name + ".png"), path.with_name(name + ".ply")
+        if png.exists() and png.samefile(src):
+            # A standalone reference can live next to a tree with the same stem.
+            png = path.with_name(name + ".preview.png")
+        if tree.rgb is not None:
+            if (getattr(args, "preview", True) or png.exists()) and (
+                not tree.offset_bits or needs_export(path, png)
+            ):
+                render(tree, png)
+        elif not tree.offset_bits or needs_export(out, png):
+            render_textured(out, png)
+        if (getattr(args, "mesh", False) or ply.exists()) and (
+            not tree.offset_bits or needs_export(path, ply)
+        ):
+            tree.ply(ply)
+
+    errors = []
+    for path in paths:
+        try:
+            with measure(args, "paint", item=path) as row:
+                paint_one(path, row)
+        except Exception as exc:
+            print(f"{path}: {exc}", file=sys.stderr)
+            errors.append(path.name)
+        else:
+            continue
+        recover()
+    if errors:
+        raise RuntimeError(f"Painting failed for {', '.join(errors)}")

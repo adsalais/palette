@@ -1,0 +1,25 @@
+# A regular generation request for a laptop. Run the fixed GPU tests separately.
+action: run                         # Generate one group of candidates.
+name: cow                           # Filename prefix within the model and size folder.
+model: klein-q4                     # Use klein-q5 to test the larger diffusion weights.
+size: 512                           # Width and height in pixels.
+seed: 42                            # With groups of two, starting seeds are 42, 44 and 46.
+count: 6                            # Total number of images in the request.
+sequential: false                   # True forces one image per call regardless of chunk_size.
+chunk_size: 2                       # Limit each call to two images. Zero tries the entire batch.
+auto_split: true                    # Retry explicit memory failures with progressively smaller calls.
+cache: true                         # Reuse a compatible worker between successful calls.
+profile: low                        # Keep Klein on CUDA and the text encoder and VAE on CPU.
+vram_gib: 5                         # Limit GPU weight placement on a 6 GB card.
+ram_gib: 0                          # Let the engine manage host weights automatically.
+low_ram: false                      # True caps managed host weights at 4 GiB or a smaller ram_gib.
+tile_vae: true                      # Decode in tiles to reduce memory pressure.
+measure: true                       # Sample GPU 0 memory and measure the engine RAM peak.
+steps: 4                            # Denoising steps for distilled Klein.
+cfg: 1                              # Guidance scale for distilled Klein.
+output: ../output                   # Show results under Generated in the default studio.
+report: ../output/split-batch.jsonl # Append timing, actual chunk sizes, retries and completion count.
+prompt: >-                          # Keep the outline and individual legs easy to inspect.
+  A single chestnut Highland cow with two cream horns, full body in a
+  three-quarter side view. All four hooves visible and separated.
+  Soft studio light, crisp silhouette, white background.

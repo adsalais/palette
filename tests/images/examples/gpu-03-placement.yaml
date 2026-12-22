@@ -1,0 +1,28 @@
+# Compare CPU offloading and GPU execution. Repeat with --model klein-q5 if it fits.
+action: run                          # Run real inference for every profile.
+benchmark: true                      # Mark missing memory readings as inconclusive.
+model: klein-q4                      # Keep the diffusion checkpoint fixed.
+vram_gib: 5                          # Managed GPU budget in GiB.
+ram_gib: 0                           # Use automatic host weight placement.
+tile_vae: true                       # Keep VAE tiling constant.
+cache: true                          # Use the same context behavior as the studio.
+isolate_jobs: true                   # Start a new engine for each placement.
+continue_on_error: true              # Try later profiles after an engine failure.
+measure: true                        # Record GPU and engine RAM peaks.
+size: 512                            # Same square dimensions for every placement.
+seed: 42                             # Fix the starting noise request.
+count: 1                             # Include one model load in each timing.
+prompt: >-                           # Keep text encoding work comparable.
+  One chestnut cow with two short cream horns. Full body in three-quarter view,
+  four separated hooves, space above the horns, soft light, white background.
+output: ../output/gpu-tests/03-placement        # Save labeled candidates for comparison.
+report: ../output/gpu-tests/03-placement.jsonl  # Compare seconds per image and memory here.
+jobs:                                # Move components to the GPU in stages.
+  - name: cpu-text-vae               # Most conservative explicit placement.
+    profile: low                     # Qwen3 and the VAE on CPU, Klein on CUDA.
+  - name: cpu-text                   # Measure the effect of GPU decoding.
+    profile: balanced                # Qwen3 on CPU, Klein and the VAE on CUDA.
+  - name: gpu-text                   # Measure Qwen3 computation on the GPU.
+    profile: staged                  # Compute all on CUDA, stage Qwen3 and VAE weights in RAM.
+  - name: automatic                  # Compare against the engine's own placement.
+    profile: auto                    # Leave device selection to the runtime.

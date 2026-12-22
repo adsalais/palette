@@ -1,0 +1,34 @@
+# Run without model downloads. Paths are relative to this YAML file.
+
+# Use normals and corner signs for the mesh, preview and point query.
+reconstruction: guided
+
+# Execute the jobs in order so the second can read the first job's output.
+jobs:
+  - action: demo       # Generate a hollow vase from a mathematical function.
+    output: ../assets  # Root directory for demo/<resolution>/ files.
+    preview: 128       # Write a 512 x 512 preview at demo/128/vase.png. Set 0 to skip.
+    resolution: 256    # Cells per axis in the final solid octree.
+    offset_bits: 0     # Omit vertex offsets and reconstruct positions on demand.
+    mesh: true         # Write a PLY with the 256-grid octree. The preview stays at 128.
+    # Build these coarse meshes together from the saved 256 grid on the CPU.
+    # Outputs go to ../assets/lod/demo/<grid>/. Remove lod to skip this step.
+    lod: [128, 64, 32]
+    # Keep separate wall surfaces when coarse signs are ambiguous.
+    protect_thin: true
+    # Keep every LOD triangle. Set 0.5 to try an extra reduction by half.
+    simplify: 1.0
+    # Render one PNG per LOD. Inspect the thin rim and cavity at 32.
+    lod_previews: true
+    # Zero keeps the base install sufficient. With the lod extra, try 1024
+    # for tangent-space normal maps of 1024, 512 and 256 pixels in the GLBs.
+    normal_map: 0
+
+  - action: query      # Check whether a model-space point is inside the solid.
+    # Saved octree from the first job. Update this path if output or resolution changes.
+    tree: ../assets/demo/256/vase.svo.npz
+    # Coordinates [x, y, z] in model space. This point is inside the vase base.
+    # Try [0, 0, 0] to test the hollow center, which should return outside.
+    point: [0, -0.75, 0]
+    # Alternatively, replace point with integer voxel indices to get empty, full or surface.
+    # cell: [128, 32, 128]

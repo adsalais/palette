@@ -1,0 +1,27 @@
+# Platform test 08. Compare against test 07 using the same source and settings.
+# Both tests reuse a saved octree. This pass only needs the base CPU packages
+# unless the octree is compressed with Zstandard or normal maps are requested.
+action: lod
+# Pass the actual successful grid path as a positional CLI override if needed.
+inputs: ../assets/gpu-tests/refinement/2.1/1024/vase.fp4.svo.npz
+# The .keep-0.5 suffix keeps the original meshes and previews from test 07.
+output: ../assets/gpu-tests/lod
+# Reconstruct each requested grid before reducing its triangles.
+resolution: [128, 64, 32]
+# Fit the surface using signs and normals from the finest available leaves.
+reconstruction: guided
+# Allow separate vertices for thin walls before attempting edge collapses.
+protect_thin: true
+# Keep half the triangles where safe. Try --simplify 0.25 for a stronger test.
+# If more collapses would damage the mesh, the result can exceed this target.
+simplify: 0.5
+# Save a PNG per level to compare the outline, openings and shading with 07.
+lod_previews: true
+# Baseline isolates geometry. Use --normal-map 1024 with the lod or paint
+# extra to bake after simplification and measure UV vertex duplication too.
+normal_map: 0
+# Repeat all CPU work instead of returning cached results.
+force: true
+# The simplify rows time edge collapses. The lod rows include export, vertex
+# and triangle counts, plus problem_edges and flipped_faces for reduced meshes.
+report: ../assets/gpu-tests/simplify.jsonl

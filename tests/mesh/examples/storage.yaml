@@ -1,0 +1,85 @@
+# Compare storage using one analytic vase. No weights or GPU are needed.
+# Install the storage extra for the final three jobs. Paths are relative to this file.
+# These trials vary vertex precision and compression, independently of model weights.
+# Only the 8-bit demo renders a PNG. Repack writes octrees without rendering.
+# To compare 6-bit and guided 0-bit PNGs and PLYs afterwards, run from the project directory
+# uv run --no-sync maquette mesh export output/storage-test/compact/demo/256/
+# uv run --no-sync maquette mesh export output/storage-test/occupancy/demo/256/
+# Write size and wall time for each output to one JSON Lines report.
+report: ../assets/storage-test/sizes.jsonl
+# Allow repeating the measurements in these dedicated test directories.
+force: true
+# Version 3 stores separate arrays in Morton order for the surface leaves.
+# Each leaf has 8 corner-sign bits and a normal encoded in two signed bytes.
+# Offsets add 0, 18 or 24 bits per leaf. No color is stored in this test.
+# Each mixed parent has an 8-bit child mask and 1 bit classifying its uniform
+# children. Paths through those masks give positions without storing coordinates.
+# Create one original, then repack it without resampling the field.
+jobs:
+  # Create the analytic vase with the same extractor used for model outputs.
+  - action: demo
+    # Keep the original in its own directory.
+    output: ../assets/storage-test/original
+    # Surface resolution in cells per axis. The other jobs read this grid.
+    resolution: 256
+    # Use this target for the preview too.
+    preview: 256
+    # Override the zero-offset default so the comparison has an 8-bit reference.
+    offset_bits: 8
+    # Use the standard NumPy ZIP compression.
+    compression: deflate
+
+  # Make a copy with 6 bits per coordinate, or 18 bits per leaf.
+  - action: repack
+    # Read the full-precision tree produced above.
+    inputs: ../assets/storage-test/original/demo/256/vase.svo.npz
+    # Keep each variant in a separate directory.
+    output: ../assets/storage-test/compact
+    # Round each local x, y and z offset to one of 64 positions.
+    offset_bits: 6
+    # Keep ordinary Deflate compression.
+    compression: deflate
+
+  # Omit vertex offsets entirely. Signs, occupancy and normals are unchanged.
+  - action: repack
+    # Always start from the original tree.
+    inputs: ../assets/storage-test/original/demo/256/vase.svo.npz
+    # Destination for the smallest geometry representation using Deflate.
+    output: ../assets/storage-test/occupancy
+    # Estimate vertices from signs and normals when rendering or exporting.
+    offset_bits: 0
+    # Use ordinary Deflate compression.
+    compression: deflate
+
+  # Try the fast Zstandard encoder with the original vertex precision.
+  - action: repack
+    # Read the same full-precision tree.
+    inputs: ../assets/storage-test/original/demo/256/vase.svo.npz
+    # Keep this result separate for comparison.
+    output: ../assets/storage-test/zstd-fast
+    # Keep 8 bits per axis to isolate the effect of compression.
+    offset_bits: 8
+    # Level 3 prioritizes speed.
+    compression: zstd-fast
+
+  # Try the higher compression level with the original vertex precision.
+  - action: repack
+    # Read the same full-precision tree.
+    inputs: ../assets/storage-test/original/demo/256/vase.svo.npz
+    # Destination for lossless high compression.
+    output: ../assets/storage-test/zstd
+    # Match the 8-bit precision of the reference and fast Zstandard trial.
+    offset_bits: 8
+    # Level 19 trades more CPU work for smaller files.
+    compression: zstd
+
+  # Combine high compression with no stored vertex offsets.
+  - action: repack
+    # Read the same full-precision tree.
+    inputs: ../assets/storage-test/original/demo/256/vase.svo.npz
+    # Destination for the smallest representation in this test.
+    output: ../assets/storage-test/occupancy-zstd
+    # Approximate local vertex positions at read time.
+    offset_bits: 0
+    # Use Zstandard level 19.
+    compression: zstd

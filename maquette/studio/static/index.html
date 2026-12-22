@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maquette</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+  <script defer src="/assets.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/logo.svg" width="36" height="36" alt="">Maquette</div>
+    <span class="subtitle">Image to 3D</span>
+    <div class="memory" aria-label="Live memory usage">
+      <label><span id="gpuValue">GPU · checking</span><meter id="gpuMeter" hidden></meter></label>
+      <label><span id="ramValue">RAM · checking</span><meter id="ramMeter" hidden></meter></label>
+    </div>
+    <div class="spacer"></div>
+    <span class="local"><i></i>Local only</span>
+    <button id="settingsOpen" class="secondary"><span data-icon="settings"></span>Settings</button>
+  </header>
+  <main>
+    <aside>
+      <div class="switch" aria-label="Mode" role="group">
+        <button id="createMode" aria-pressed="true"><span data-icon="spark"></span>Create</button>
+        <button id="editMode" aria-pressed="false"><span data-icon="pen"></span>Edit</button>
+      </div>
+      <form id="composer">
+        <input hidden type="file" id="file" multiple accept=".jpg,.jpeg,.png,.webp">
+        <button type="button" id="drop"><span data-icon="folder"></span><span id="dropLabel">Add your own images</span></button>
+        <section id="source" hidden>
+          <div class="line"><strong>Source image</strong><button type="button" class="link" id="changeSource">Change</button></div>
+          <button type="button" id="choose"><span data-icon="folder"></span>Choose an image</button>
+          <button type="button" id="sourcePreview" hidden title="View source image"><img alt="Selected source"></button>
+          <div class="line" id="sourceTools" hidden>
+            <button type="button" id="paint" class="link"><span data-icon="pen"></span>Paint region</button>
+            <button type="button" class="link" id="clearSource">Remove</button>
+          </div>
+        </section>
+        <section>
+          <div class="line">
+            <label id="promptLabel" for="prompt">Prompt</label>
+            <button type="button" id="example" class="link"><span data-icon="shuffle"></span>Try example</button>
+          </div>
+          <textarea id="prompt" rows="6" maxlength="4000" required placeholder="Describe the image you want to create…"></textarea>
+          <div class="line hint" hidden id="activePreset"><span></span><button type="button" class="link" id="clearPreset">Use default prompt</button></div>
+          <button type="button" id="systemOpen" class="inline"><span data-icon="sliders"></span>System prompt <span id="systemState">Off</span><span data-icon="right"></span></button>
+        </section>
+        <section>
+          <div class="line"><strong>Number of images</strong>
+            <button type="button" class="link" id="batchLimit" title="Change maximum batch in Settings">Max 6</button>
+          </div>
+          <div id="count" class="picks" role="group" aria-label="Number of images">
+            <button type="button" value="1" aria-pressed="true">1</button>
+            <button type="button" value="2" aria-pressed="false">2</button>
+            <button type="button" value="3" aria-pressed="false">3</button>
+            <button type="button" value="4" aria-pressed="false">4</button>
+            <button type="button" value="5" aria-pressed="false">5</button>
+            <button type="button" value="6" aria-pressed="false">6</button>
+          </div>
+          <div id="wideCount" class="line" hidden>
+            <select id="batchCount" aria-label="Number of images"></select>
+            <button type="button" class="secondary" id="useMax">Use max</button>
+          </div>
+        </section>
+        <section class="line">
+          <label for="seed">Seed</label>
+          <div class="inputAction">
+            <input id="seed" placeholder="Random" type="number" min="0" max="4294967295">
+            <button type="button" id="random" aria-label="Reset to random seed" title="Reset to random seed"><span data-icon="shuffle"></span></button>
+          </div>
+        </section>
+        <details>
+          <summary><span data-icon="controls"></span>More options<span id="activeProfile" class="badge"></span><span data-icon="down"></span></summary>
+          <div class="line"><label for="model">Model</label><button class="link" id="presetsOpen" type="button">Presets</button></div>
+          <select id="model"><option value="klein-q4">FLUX.2 Klein 4B · Q4</option><option value="klein-q5">FLUX.2 Klein 4B · Q5</option></select>
+          <label for="profile">Memory profile</label>
+          <select id="profile">
+            <option value="balanced" selected>Balanced · CPU text encoding</option>
+            <option value="staged">GPU text encoding</option>
+            <option value="low">Low VRAM · CPU text and VAE</option>
+            <option value="auto">Automatic placement</option>
+            <option value="cpu">CPU only</option>
+          </select>
+          <p id="profileHelp" class="hint"></p>
+          <div class="pairs">
+            <label>VRAM · GiB<input id="vram_gib" type="number" value="5" min="0" max="4096" step="any" required></label>
+            <label>RAM · GiB<input id="ram_gib" type="number" value="0" min="0" max="4096" step="any" required></label>
+          </div>
+          <label class="inline"><input id="low_ram" type="checkbox" aria-describedby="ramHelp">Low RAM</label>
+          <p class="hint" id="ramHelp">0 uses automatic placement. RAM limits apply to managed host weights only.</p>
+          <label class="inline"><input id="cache" type="checkbox" checked>Keep model loaded between requests</label>
+          <label class="inline"><input id="sequential" type="checkbox">One image at a time</label>
+          <label for="chunk_size">Images per engine call</label>
+          <select id="chunk_size">
+            <option value="0">Full batch</option><option value="2">Up to 2</option><option value="3">Up to 3</option>
+            <option value="4">Up to 4</option><option value="6">Up to 6</option><option value="8">Up to 8</option>
+          </select>
+          <label class="inline"><input id="auto_split" type="checkbox">Retry smaller batches on memory errors</label>
+          <p id="splitHelp" class="hint"></p>
+          <label class="inline"><input id="measure" type="checkbox" checked>Measure GPU and engine memory</label>
+          <label class="inline"><input id="tile_vae" type="checkbox" checked>Tile the VAE to reduce peak memory</label>
+          <div class="pairs">
+            <label>Steps<input id="steps" type="number" min="1" max="250" placeholder="4"></label>
+            <label>Guidance<input id="cfg" type="number" min="0.01" max="100" step="any" placeholder="1"></label>
+            <label>CPU threads<input id="threads" type="number" min="1" max="512" placeholder="Auto"></label>
+            <label>Reference edge<select id="reference_size">
+              <option value="">Output size</option><option value="256">256 px</option><option value="768">768 px</option>
+              <option value="1024">1024 px</option><option value="0">Original</option>
+            </select></label>
+          </div>
+          <p class="hint">Smaller references keep their size. Masks use original pixels.</p>
+        </details>
+        <div id="warning" class="notice" hidden></div>
+        <button class="primary" id="generate" type="submit"><span data-icon="spark"></span><span id="actionName">Generate image</span><kbd>Ctrl ↵</kbd></button>
+      </form>
+    </aside>
+    <article>
+      <nav aria-label="Image folders">
+        <button data-tab="images" aria-pressed="true"><span data-icon="gallery"></span>Images<span class="badge">0</span></button>
+        <button data-tab="assets" aria-pressed="false"><span data-icon="cube"></span>3D assets<span class="badge">0</span></button>
+        <div class="spacer"></div>
+        <button class="secondary" id="starFilter" aria-pressed="false" title="Show only starred images"><span data-icon="star"></span>Starred</button>
+        <select id="tagFilter" aria-label="Filter by tag" hidden><option value="">All tags</option></select>
+        <button class="secondary" id="selectMode" aria-pressed="false" title="Select several images to star, tag, build or delete them together. Ctrl-click an image also starts a selection.">Select</button>
+        <button class="square" id="refresh" title="Refresh gallery" aria-label="Refresh gallery"><span data-icon="refresh"></span></button>
+      </nav>
+      <div id="studioBar">
+        <span id="cacheStatus" role="status" hidden>Checking engine…</span>
+        <button class="link" id="unload" hidden>Unload</button>
+        <div class="spacer"></div>
+        <button class="secondary" id="meshOpen" hidden><span data-icon="cube"></span><span class="label">Make 3D</span></button>
+        <button class="link" id="history">Prompt history</button>
+      </div>
+      <div class="hint" id="metrics"></div>
+      <div class="notice" id="compareBar" hidden><span></span><button class="link" id="clearCompare">Clear</button></div>
+      <div id="folderInfo" hidden><span data-icon="folder"></span><span></span></div>
+      <div id="activity" role="status" hidden><span class="spinner"></span><div id="progress"></div><progress id="buildBar" max="1" value="0" hidden aria-label="3D batch progress"></progress><button id="cancel" class="secondary">Cancel</button></div>
+      <div id="queue" hidden></div>
+      <details id="recent" hidden><summary>Recent jobs<span class="badge" id="jobCount"></span><span data-icon="down"></span></summary><div id="jobList"></div></details>
+      <div id="error" class="notice" role="alert" hidden><span></span><button aria-label="Dismiss error" class="square"><span data-icon="x"></span></button></div>
+      <div id="empty">
+        <img src="/art.svg" width="276" height="180" alt="">
+        <h1>Your gallery is ready</h1>
+        <p>Write a prompt to generate your first image.</p>
+        <div id="ideas">
+          <button class="secondary" data-idea="0">Highland cow</button>
+          <button class="secondary" data-idea="1">Clay jug</button>
+          <button class="secondary" data-idea="2">Brass lantern</button>
+        </div>
+      </div>
+      <div id="bulkBar" hidden>
+        <span id="bulkCount" role="status"></span>
+        <button class="link" id="bulkAll" type="button">Select all</button>
+        <button class="link" id="bulkNone" type="button">Clear</button>
+        <div class="spacer"></div>
+        <button class="secondary" id="bulkStar" type="button"><span data-icon="star"></span><span class="label">Star</span></button>
+        <button class="secondary danger" id="bulkDelete" type="button"><span data-icon="trash"></span><span class="label">Delete</span></button>
+        <button class="primary" id="bulkMesh" type="button"><span data-icon="cube"></span><span class="label">Make 3D</span></button>
+        <div id="bulkTagRow">
+          <div id="bulkTags" class="tags"></div>
+          <input id="bulkTagInput" list="tagOptions" maxlength="32" placeholder="Tag the selected images and press Enter" aria-label="Add a tag to the selected images" autocomplete="off">
+        </div>
+      </div>
+      <div id="images"></div>
+      <div id="assets" hidden></div>
+      <button id="more" class="secondary" hidden>Show more</button>
+    </article>
+  </main>
+
+  <dialog id="presets">
+    <div class="line"><h2>Named presets</h2><button class="square" data-close aria-label="Close presets"><span data-icon="x"></span></button></div>
+    <p class="hint">Save the current model, batch and advanced controls in this browser. Your image, prompt, mask and seed stay separate.</p>
+    <div id="presetList"></div>
+    <form id="presetForm">
+      <label for="presetName">Save current settings as</label>
+      <input id="presetName" required maxlength="48" placeholder="e.g. Q4 laptop">
+      <label for="presetSystem">Preset system prompt</label>
+      <textarea id="presetSystem" maxlength="2000" rows="3"></textarea>
+      <label class="inline"><input id="presetEdits" type="checkbox">Also use for edits</label>
+      <p class="notice" hidden id="presetError"></p>
+      <footer><button class="secondary" type="button" data-close>Cancel</button><button type="submit" class="primary">Save and apply</button></footer>
+    </form>
+  </dialog>
+  <dialog id="settings">
+    <form id="preferences">
+      <div class="line"><h2>Studio settings</h2><button class="square" type="button" data-close aria-label="Close settings"><span data-icon="x"></span></button></div>
+      <label for="system">System prompt</label>
+      <p class="hint">Added before each new prompt. Leave blank to turn it off.</p>
+      <textarea id="system" maxlength="2000" rows="4" placeholder="One isolated subject, in full view against a white background. Soft light, crisp silhouette."></textarea>
+      <div class="line"><label class="inline" for="applyEdits"><input type="checkbox" id="applyEdits">Also use for edits</label><button class="link" type="button" id="preset">Use 3D preset</button></div>
+      <hr>
+      <div class="line">
+        <label for="maxBatch">Maximum batch</label>
+        <input id="maxBatch" type="number" min="1" max="64" value="6" required aria-describedby="maxBatchHelp">
+      </div>
+      <p class="hint" id="maxBatchHelp">Choose 1–64 images per request for Create, Edit and Replay. Start with six or fewer. For larger sets, try One image at a time.</p>
+      <hr>
+      <strong>3D assets</strong>
+      <p class="hint">Used each time you choose Make 3D.</p>
+      <label class="inline option"><input id="meshBackground" type="checkbox">Remove the background</label>
+      <p class="hint">Transparent images stay as they are. Works best on plain backgrounds.</p>
+      <label class="inline option"><input id="meshTexture" type="checkbox">Textured mesh</label>
+      <label id="meshTextureOptions">Maximum triangles<input id="meshFaces" type="number" min="1000" max="1000000" required></label>
+      <details id="meshMore">
+        <summary><span data-icon="controls"></span>More 3D options<span data-icon="down"></span></summary>
+        <div class="pairs">
+          <label>Shape model<select id="meshModel"><option value="2.0">Hunyuan3D 2.0</option><option value="2.1">Hunyuan3D 2.1</option><option value="mini">Hunyuan3D Mini</option></select></label>
+          <label>Precision<select id="meshQuant"><option value="fp4">FP4 · less memory</option><option value="fp8">FP8</option></select></label>
+          <label>Steps<input id="meshSteps" type="number" min="1" max="200" required></label>
+          <label>Seed<input id="meshSeed" type="number" min="0" max="4294967295" required></label>
+        </div>
+        <label class="inline"><input id="meshPly" type="checkbox">Export the full-resolution PLY (large, no texture)</label>
+      </details>
+      <hr>
+      <strong>Folders</strong>
+      <dl id="folderList">
+        <dt>Inputs</dt><dd id="inputsPath"></dd>
+        <dt>Generated</dt><dd id="generatedPath"></dd>
+        <dt>3D assets</dt><dd id="assetsPath"></dd>
+      </dl>
+      <div class="notice" id="prefError" role="alert" hidden></div>
+      <footer><button type="button" class="secondary" data-close>Cancel</button><button type="submit" class="primary">Save settings</button></footer>
+    </form>
+  </dialog>
+  <dialog id="viewer">
+    <div class="line"><h2 id="viewTitle">Preview</h2><button class="square" aria-label="Close preview" data-close><span data-icon="x"></span></button></div>
+    <div id="large"></div>
+    <div id="viewTools">
+      <button class="link" id="zoom">Zoom in</button>
+      <button class="link" id="original">Result only</button>
+      <button class="link" id="compare">Compare with…</button>
+      <button class="link" id="variations" title="Start a guided edit with fresh seeds">Make variations</button>
+      <button class="link danger" id="delete" title="Move this file to the trash">Delete</button>
+    </div>
+    <p id="viewWarning" class="notice" hidden></p>
+    <p id="description"></p><div id="meta" class="hint"></div>
+    <div id="tagEditor" class="tagEditor">
+      <div id="tagList" class="tags"></div>
+      <input id="tagInput" list="tagOptions" maxlength="32" placeholder="Add a tag and press Enter" aria-label="Add a tag" autocomplete="off">
+      <datalist id="tagOptions"></datalist>
+    </div>
+    <footer>
+      <button class="square" id="prev" title="Previous" aria-label="Previous image"><span data-icon="left"></span></button>
+      <button class="square" id="next" title="Next" aria-label="Next image"><span data-icon="right"></span></button>
+      <a id="download" class="square" title="Download" aria-label="Download"><span data-icon="download"></span></a>
+      <button id="resume" class="secondary" hidden>Resume</button>
+      <button id="replay" class="secondary" title="Repeat the complete batch with its saved settings">Replay batch</button>
+      <button id="reuse" class="secondary">Reuse prompt</button><div class="spacer"></div>
+      <button id="edit" class="secondary"><span data-icon="pen"></span>Edit</button>
+      <button id="star" class="square star" aria-pressed="false"><span data-icon="star"></span></button>
+      <button id="build3d" class="primary"><span data-icon="cube"></span>Make 3D</button>
+    </footer>
+  </dialog>
+  <dialog id="assetDialog">
+    <div class="line"><h2 id="assetTitle"></h2><button class="square" data-close aria-label="Close 3D viewer"><span data-icon="x"></span></button></div>
+    <div id="assetVersions" class="picks" role="group" aria-label="Version"></div>
+    <div id="assetStage"></div>
+    <p class="hint" id="assetStats"></p>
+    <div id="assetTagEditor" class="tagEditor">
+      <div id="assetTags" class="tags"></div>
+      <input id="assetTagInput" list="tagOptions" maxlength="32" placeholder="Add a tag and press Enter" aria-label="Add a tag to this 3D asset" autocomplete="off">
+    </div>
+    <div class="line"><div id="assetFiles"></div><button class="link danger" id="assetDelete" type="button">Delete</button></div>
+  </dialog>
+  <dialog id="historyDialog">
+    <div class="line"><h2>Prompt history</h2><button class="square" data-close aria-label="Close history"><span data-icon="x"></span></button></div>
+    <p class="hint">Select a batch to review, reuse its text or run it again.</p>
+    <div id="historyList"></div>
+    <button class="secondary" id="historyMore" hidden>Older batches</button>
+  </dialog>
+  <dialog id="painter">
+    <div class="line"><h2>Paint a region</h2><button class="square" data-close aria-label="Close mask editor"><span data-icon="x"></span></button></div>
+    <p class="hint">Paint over the area you want to replace. After generation the original pixels outside the feathered mask are restored. Include space for new details.</p>
+    <div id="surface"><img id="base" alt="Original"><canvas id="brush" aria-label="Paint the area to replace"></canvas></div>
+    <div class="line">
+      <button class="secondary" id="erase" aria-pressed="false">Eraser</button>
+      <button class="link" id="undo">Undo</button><button class="link" id="resetMask">Clear</button>
+    </div>
+    <div class="pairs">
+      <label>Brush size<input type="range" min="4" max="160" value="36" id="radius"></label>
+      <label>Feather · px<input type="number" min="0" max="32" value="4" id="feather"></label>
+    </div>
+    <div id="maskError" class="notice" hidden role="alert"></div>
+    <footer><button class="secondary" id="removeMask">Remove mask</button><button class="primary" id="applyMask">Use mask</button></footer>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <template id="candidate">
+    <div class="card">
+      <div class="caption"><span></span><button class="star" aria-pressed="false"><span data-icon="star"></span></button></div>
+      <button class="preview"><img loading="lazy" alt=""><span data-icon="expand"></span><span class="pick" aria-hidden="true"><span data-icon="check"></span></span></button>
+      <div class="tags" hidden></div>
+      <div class="line">
+        <button class="edit"><span data-icon="pen"></span>Edit</button><button class="build3d"><span data-icon="cube"></span>Make 3D</button>
+        <button class="delete" title="Move to trash" aria-label="Move to trash"><span data-icon="trash"></span></button>
+      </div>
+    </div>
+  </template>
+</body>
+</html>

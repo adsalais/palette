@@ -1,0 +1,32 @@
+# Resample a saved latent without repeating diffusion. Paths are relative to this file.
+
+# Load the matching geometry decoder using the model recorded in the latent.
+action: decode
+
+# One .latent.npz file, a list, or a folder. Keep all inputs in the same model family.
+inputs: ../assets/2.1/latents/chair.fp4.latent.npz
+
+# Each requested grid gets its own folder under this root and the model name.
+output: ../assets
+
+# Target cells per axis, processed smallest first. Remove 1024 for a quicker test.
+# A 384 grid uses a clipped 512-wide octree address space.
+resolution: [384, 512, 1024]
+
+# Omit vertex offsets to save space. Set 6 or 8 to store positions per axis.
+offset_bits: 0
+
+# Use saved normals and corner signs to place vertices when building a mesh.
+reconstruction: guided
+
+# No PNGs in this workflow by default. Set 128 for one quick 512 x 512 PNG
+# per latent. A folder of FP4 and FP8 latents gives separate files for each.
+# To render all saved 512-grid trees later and write their PLYs, run
+# uv run --no-sync maquette mesh export output/2.1/512/ --output output/rendered
+preview: 0
+
+# Maximum query points per decoder call. Lower to 1024 to reduce peak GPU memory.
+chunk: 2048
+
+# Save only octrees. Set true to also export a PLY at each requested resolution.
+mesh: false

@@ -1,0 +1,22 @@
+# First real image for a 6 GB RTX 3060. Run after fetching Klein Q4.
+# The first successful PNG is the default reference for gpu-09-edits.yaml.
+action: run                          # Generate an image and validate the PNG.
+benchmark: true                      # Mark missing memory readings as inconclusive.
+name: cow                            # First result is cow-s42.png. Repeats get a version suffix.
+model: klein-q4                      # Smaller Q4_K_M diffusion checkpoint.
+profile: low                         # CUDA denoising with Qwen3 and the VAE on CPU.
+vram_gib: 5                          # Managed VRAM budget in GiB. Keep space for the desktop.
+ram_gib: 0                           # Let the engine manage host weight memory.
+tile_vae: true                       # Tile the VAE to reduce working memory.
+cache: true                          # Exercise the studio's persistent worker if available.
+measure: true                        # Sample GPU 0 usage and the engine's RAM peak.
+size: 512                            # Start at the smallest studio resolution.
+seed: 42                             # Reuse this starting seed throughout the comparisons.
+count: 1                             # Generate one candidate.
+steps: 4                             # Standard sampling steps for distilled Klein.
+cfg: 1                               # Standard guidance for distilled Klein.
+prompt: >-                           # Leave room to lengthen the horns in the edit probe.
+  One chestnut cow with two short cream horns. Full body in three-quarter view,
+  four separated hooves, space above the horns, soft light, white background.
+output: ../output/gpu-tests/01-baseline        # Store PNGs under the model and size.
+report: ../output/gpu-tests/01-baseline.jsonl  # Append one row per attempt.

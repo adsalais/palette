@@ -1,0 +1,23 @@
+# Compare end-to-end times on the laptop. Retry with --model klein-q5.
+# The filesystem cache can favor later jobs. Compare a second run too.
+model: klein-q4                # Keep the diffusion checkpoint fixed.
+prompt: >-                     # Same image request on each device profile.
+  A single blue ceramic teapot with a wide curved spout and an open loop
+  handle, shown in a three-quarter side view. Visible gap inside the handle.
+  Whole object centered, crisp outline, white studio background, soft light.
+size: 512                      # Square side in pixels.
+seed: 17                       # Same starting noise request.
+count: 1                       # Time one image including the model load.
+tile_vae: true                 # Keep VAE tiling identical in this comparison.
+vram_gib: 5                    # Managed GPU memory budget in GiB.
+measure: true                  # Record sampled GPU 0 usage in MiB for each run.
+output: ../output/offload      # Compare timings in the JSON files.
+jobs:                          # Profiles run sequentially and release memory on exit.
+  - name: cpu-text             # Filename prefix for this test.
+    profile: balanced          # Run Qwen on CPU. Keep the VAE and denoising on GPU.
+  - name: cpu-text-and-vae     # Label the more conservative test.
+    profile: low               # Compute Qwen and VAE on CPU. Denoise on GPU.
+  - name: gpu-staged           # Label the host weight storage test.
+    profile: staged            # Store Qwen and VAE weights in RAM. Compute on GPU.
+  - name: automatic            # Label the runtime's default placement test.
+    profile: auto              # Let sd-cli manage compute and weight placement.

@@ -1,0 +1,24 @@
+# Use a GPU VAE so this test exercises GPU decoding. Run after Balanced succeeds in 03.
+action: run                          # Generate one full image per decoder setting.
+benchmark: true                      # Mark missing memory readings as inconclusive.
+model: klein-q4                      # Same checkpoint for both trials.
+profile: balanced                    # Qwen3 on CPU, Klein and the VAE on CUDA.
+vram_gib: 5                          # Managed GPU budget in GiB.
+ram_gib: 0                           # Automatic host weight management.
+cache: true                          # Match the studio's worker mode.
+isolate_jobs: true                   # Reset the process between decoder settings.
+continue_on_error: true              # Log failures and try any remaining jobs.
+measure: true                        # Record GPU and engine RAM peaks.
+size: 512                            # Repeat with --size 768 only if both trials fit.
+seed: 42                             # Use the same starting seed.
+count: 1                             # One image per trial.
+prompt: >-                           # Smooth surfaces and straight edges help reveal seams.
+  A single blue ceramic pitcher with a large arched handle, smooth glaze,
+  centered in a three-quarter view, whole object visible, soft light on white.
+output: ../output/gpu-tests/05-vae        # Inspect the two PNGs for seams.
+report: ../output/gpu-tests/05-vae.jsonl  # Compare memory and timing.
+jobs:                                # Change only VAE tiling.
+  - name: tiled                      # Lower-memory baseline.
+    tile_vae: true                   # Process the image in overlapping tiles.
+  - name: untiled                    # Higher potential working memory.
+    tile_vae: false                  # Request a single full-image decode.

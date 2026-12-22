@@ -1,0 +1,31 @@
+# Installed by install.sh
+/.venv/
+/.vendor/
+/weights/
+/sd/
+
+# Studio data
+/output/
+/inputs/
+/approved/
+/assets/
+
+# Working copies made by `maquette image examples` and `maquette mesh examples`
+/examples-image/
+/examples-mesh/
+
+# Python
+__pycache__/
+*.py[cod]
+.ruff_cache/
+/dist/
+/build/
+*.egg-info/
+
+# Local files
+.env
+.env.*
+/.claude/settings.local.json
+.idea/
+.vscode/
+.DS_Store

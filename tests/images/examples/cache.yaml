@@ -1,0 +1,28 @@
+# Run with uv run maquette image run --config examples-image/cache.yaml after maquette image setup.
+# Start a fresh command for the next measurement. A prebuilt CLI reports cache off.
+model: klein-q4                 # Change to klein-q5 after downloading its checkpoint.
+profile: low                    # Run Qwen and the VAE on the CPU for the 6 GB laptop.
+vram_gib: 5                     # Managed VRAM budget in GiB. Zero lets the engine choose.
+ram_gib: 0                      # Automatic host weight placement. Try 6 to limit managed weights.
+cache: true                     # Keep a single model context across compatible jobs.
+measure: true                   # Record elapsed time, engine RAM peak and sampled GPU 0 memory.
+size: 512                       # Same square dimensions for all timing comparisons.
+count: 1                        # One candidate per request.
+seed: 42                        # Keep the seed fixed for the cold and warm runs.
+tile_vae: true                  # Tile the VAE to reduce working memory.
+output: ../output/cache         # PNGs, JSON measurements and a review sheet.
+prompt: >-                      # Identical input for the first two measurements.
+  One red ceramic pitcher with a large curved handle, entirely in frame,
+  three-quarter view on a plain white background, soft studio lighting.
+jobs:                           # In order, with one active worker at a time.
+  - name: cold                  # First call includes the model load.
+  - name: warm                  # Same input and the same underlying model context.
+  - name: new-prompt            # Different text, same model context.
+    prompt: >-                  # A second subject to check that the prompt changes.
+      A single small bronze bell with an open loop handle, three-quarter
+      view with the entire silhouette visible against white.
+  - name: one-at-a-time         # Compare a sequence of two independent calls.
+    count: 2                    # Use seeds 42 and 43.
+    sequential: true            # Request one candidate at a time on the warm worker.
+  - name: released              # Release cached weights before running the baseline.
+    cache: false                # Run as a one-shot command and exit after inference.

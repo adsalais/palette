@@ -1,0 +1,20 @@
+# Choose a single source manually and give each model the same edit instruction.
+# Override the sample path with "maquette image edit path/to/cow.png --config examples-image/compare-edits.yaml".
+name: longer-horns             # Filename prefix. Each model gets its own directory.
+reference: ../inputs/cow.png   # Use the same original for both edits.
+prompt: >-                     # Request a specific change with clear preservation constraints.
+  Extend both horns to twice their length, continuing their natural outward
+  curve. Keep both tips in frame and preserve the face, coat markings, pose,
+  framing, lighting and background.
+mask: null                     # Compare unmasked edits first to see any unwanted changes.
+size: 512                      # Output side in pixels. Match the input if using a mask.
+seed: 93                       # Same starting seed for both variants.
+count: 1                       # One proposal per model load.
+profile: low                   # CPU text encoding and VAE leave GPU room for the reference.
+vram_gib: 5                    # Managed GPU budget in GiB.
+measure: true                  # Sample GPU 0 memory during each edit.
+tile_vae: true                 # Tile the source encoding and output decoding.
+output: ../output/compare-edits # Save both variants and a review sheet.
+jobs:                          # Evaluate each model independently in a separate process.
+  - model: klein-q4            # Distilled 4B Q4_K_M.
+  - model: klein-q5            # Same distilled checkpoint with higher weight precision.

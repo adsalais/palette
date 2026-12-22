@@ -1,0 +1,29 @@
+# Run 01 first. To use a later version or another image, supply --reference PATH.
+action: run                          # A reference switches generation to instruction editing.
+benchmark: true                      # Mark missing memory readings as inconclusive.
+reference: ../output/gpu-tests/01-baseline/klein-q4/512/cow-s42.png  # First successful 01 result.
+model: klein-q4                      # Repeat with --model klein-q5 using the same source.
+profile: low                         # CPU text encoding and VAE, CUDA denoising.
+vram_gib: 5                          # Managed GPU budget in GiB.
+ram_gib: 0                           # Automatic host weight management.
+tile_vae: true                       # Keep tiling enabled during edits.
+cache: true                          # Match the studio's worker mode.
+isolate_jobs: true                   # Use a fresh engine for each edit.
+continue_on_error: true              # Record later trials even if one configuration fails.
+measure: true                        # Record GPU and engine RAM peaks.
+size: 512                            # Keep the output side fixed regardless of reference size.
+seed: 42                             # Use the same starting seed for each edit.
+count: 1                             # Save one edited candidate per setting.
+prompt: >-                           # Preserve the pose and inspect the new horn tips.
+  Double the length of both horns, preserving their natural curve. Keep the
+  cow's face, coat markings, pose, camera angle and background unchanged.
+output: ../output/gpu-tests/09-edits        # Compare the original with the edited PNGs.
+report: ../output/gpu-tests/09-edits.jsonl  # Compare edit costs.
+jobs:                                # First compare input preparation, then VAE placement.
+  - name: reduced                    # Try a smaller input for the image encoder.
+    reference_size: 256              # Cap the longest input edge at 256 pixels.
+  - name: matched                    # Studio default for the full input.
+    reference_size: null             # Fit within the output side without upscaling.
+  - name: gpu-vae                    # Change only the VAE device from the preceding trial.
+    reference_size: null             # Keep the same source sizing as matched.
+    profile: balanced                # Use CUDA for both VAE encoding and decoding.

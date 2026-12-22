@@ -1,0 +1,20 @@
+# Inspect the same prompt and starting seed across two Klein quantizations.
+# Use --keep-going to continue testing if a larger checkpoint fails.
+name: cow                      # Both models get this prefix in their own directory.
+prompt: >-                     # Separate the horns and legs against the background.
+  One full-body chestnut cow with two small ivory horns, white forehead blaze
+  and four distinct visible hooves, standing in a relaxed staggered stance.
+  A three-quarter side view with the head angled slightly toward the camera.
+  Tail and horns entirely in frame. Studio product photo, soft diffuse light,
+  clean white background, centered with a narrow margin all around.
+size: 512                      # Fixed square resolution for comparison.
+seed: 42                       # Same starting seed. Only the weight precision changes.
+count: 1                       # Single candidate per checkpoint.
+profile: balanced              # Move Qwen computation to the CPU.
+vram_gib: 5                    # Managed VRAM budget in GiB.
+measure: true                  # Include sampled peak GPU 0 usage in the timing report.
+tile_vae: true                 # Limit peak memory during decoding.
+output: ../output/compare      # Review sheet and individual PNGs go here.
+jobs:                          # One process at a time. Inherit settings above.
+  - model: klein-q4            # Distilled 4B Q4_K_M, 4 steps, guidance 1.
+  - model: klein-q5            # Same checkpoint at Q5_K_M, 4 steps, guidance 1.

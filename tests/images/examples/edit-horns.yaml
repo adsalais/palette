@@ -1,0 +1,18 @@
+# First manually choose a PNG. Replace the reference below or use --reference.
+# A reference can come from any model, a photograph or a drawing.
+name: long-horns               # Prefix for new files. The source stays intact.
+model: klein-q4                # Klein supports instruction edits at both Q4 and Q5.
+reference: ../inputs/cow.png   # The specific cow you selected.
+mask: null                     # Optional ../inputs/horns.png limits the final composite.
+prompt: >-                     # Describe both the change and what should stay fixed.
+  Lengthen both existing cream horns to about twice their original length.
+  Keep their bases in place and extend the same gentle outward and upward
+  curve. Keep both tips in frame. Preserve the exact cow, forehead blaze,
+  face, pose, coat markings, camera angle, lighting and white background.
+size: 512                      # For a mask, match the exact side of both input PNGs.
+seed: 93                       # Change to explore another interpretation.
+count: 1                       # Increase only after checking memory on a single edit.
+profile: low                   # Run text and VAE on CPU to give the reference more room.
+vram_gib: 5                    # Managed GPU budget in GiB.
+tile_vae: true                 # Tile VAE encoding and decoding.
+output: ../output/edits        # The review sheet includes the original.

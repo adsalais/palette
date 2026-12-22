@@ -1,0 +1,36 @@
+# Run after gpu-02-models. Override the input with any saved latent to test its VAE.
+# Decode only. Each trial starts a fresh process with the same latent.
+action: decode
+# Default to the 2.1 FP4 result. FP4 and FP8 share the same decoder.
+inputs: ../assets/gpu-tests/2.1/latents/vase.fp4.latent.npz
+# Use CUDA for all decoder trials.
+device: cuda
+# Fix grid size so the only performance variable is chunk size.
+resolution: 128
+# Omit vertex offsets to save space. Set 6 or 8 to store positions per axis.
+offset_bits: 0
+# Use saved normals and corner signs to place vertices when building a mesh.
+reconstruction: guided
+# Start every trial with the same occupancy search.
+seed_grid: 64
+# Skip PNGs to exclude CPU rendering from timing. Set 128 to render one
+# 512 x 512 PNG for each trial in that chunk size's output directory.
+preview: 0
+# Remeasure each trial even when its output already exists.
+force: true
+# Keep all measurements in one append-only JSON Lines file.
+report: ../assets/gpu-tests/chunks.jsonl
+# If a trial fails, continue testing in fresh processes.
+continue_on_error: true
+# Each job changes the maximum points per decoder call and its private output root.
+jobs:
+  # Smallest working set.
+  - {chunk: 512, output: ../assets/gpu-tests/chunk-512}
+  # Conservative baseline.
+  - {chunk: 1024, output: ../assets/gpu-tests/chunk-1024}
+  # Intermediate batch.
+  - {chunk: 2048, output: ../assets/gpu-tests/chunk-2048}
+  # Ordinary CLI default.
+  - {chunk: 4096, output: ../assets/gpu-tests/chunk-4096}
+  # Extra stress test.
+  - {chunk: 8192, output: ../assets/gpu-tests/chunk-8192}

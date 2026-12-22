@@ -1,0 +1,28 @@
+# Increase the square side gradually. The last trial is an optional CLI stress test.
+action: run                          # Generate real images at increasing resolution.
+benchmark: true                      # Mark missing memory readings as inconclusive.
+model: klein-q4                      # Start with the smaller checkpoint.
+profile: low                         # Keep Qwen3 and VAE on CPU.
+vram_gib: 5                          # Managed GPU budget in GiB.
+ram_gib: 0                           # Automatic host weight management.
+tile_vae: true                       # Tile the VAE as images get larger.
+cache: true                          # Match studio context behavior.
+isolate_jobs: true                   # Avoid carrying earlier buffer peaks into later trials.
+continue_on_error: false             # Stop increasing resolution at the first failure.
+measure: true                        # Record GPU and engine RAM peaks.
+seed: 42                             # Fixed starting seed. Composition may change with size.
+count: 1                             # One image per size.
+prompt: >-                           # Inspect thin features and the silhouette at each size.
+  One chestnut cow with two short cream horns. Full body in three-quarter view,
+  four separated hooves, space above the horns, soft light, white background.
+output: ../output/gpu-tests/07-resolution        # Each size gets its own directory.
+report: ../output/gpu-tests/07-resolution.jsonl  # Compare timing and headroom.
+jobs:                                # Remove the last entry to stay within studio sizes.
+  - name: small                      # Studio baseline.
+    size: 512                        # 512 by 512 pixels.
+  - name: medium                     # Second studio size.
+    size: 640                        # 640 by 640 pixels.
+  - name: large                      # Largest studio size.
+    size: 768                        # 768 by 768 pixels.
+  - name: stress                     # Optional CLI-only trial.
+    size: 1024                       # Four times the pixel count of the baseline.

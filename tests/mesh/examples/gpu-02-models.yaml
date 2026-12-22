@@ -1,0 +1,49 @@
+# Test each precision in its own process. Downloads both official shape checkpoints.
+# Generate one latent and one small octree for each combination.
+action: run
+# The included transparent reference also works for the optional paint test.
+inputs: vase.png
+# Keep test outputs away from production results.
+output: ../assets/gpu-tests
+# Select the NVIDIA GPU.
+device: cuda
+# Leave the image encoder in system RAM.
+cpu_conditioner: true
+# Short capacity check. Increase to 30 for a quality comparison.
+steps: 4
+# Use the same initial noise within each model family.
+seed: 42
+# Keep the surface search small while stressing diffusion.
+resolution: 64
+# Omit vertex offsets to save space. Set 6 or 8 to store positions per axis.
+offset_bits: 0
+# Use saved normals and corner signs to place vertices when building a mesh.
+reconstruction: guided
+# Render one 512 x 512 PNG per successful model and precision with a surface.
+# Expect vase.fp4.png and vase.fp8.png in both output/gpu-tests/2.0/64/
+# and output/gpu-tests/2.1/64/. Mini has a separate FP16 test in gpu-01-mini.
+preview: 64
+# Coarse search grid width.
+seed_grid: 64
+# Maximum number of decoder queries per GPU forward pass.
+chunk: 1024
+# Keep packed tensors on disk for reuse by later runs.
+pack_cache: true
+# Start with ordinary PyTorch unpacking.
+fused: false
+# Rerun inference even when matching latents and trees exist.
+force: true
+# Append timings, peak memory and errors for each trial.
+report: ../assets/gpu-tests/models.jsonl
+# Try remaining jobs after a failure. The overall exit status still signals failure.
+continue_on_error: true
+# Each entry overrides the model family and denoiser weight format.
+jobs:
+  # Lower memory test with 2.0 and packed 4-bit weights.
+  - {model: "2.0", quant: fp4}
+  # Compare the same 2.0 checkpoint with 8-bit weights.
+  - {model: "2.0", quant: fp8}
+  # This is the latent used by the chunk and resolution tests.
+  - {model: "2.1", quant: fp4}
+  # Try the larger 2.1 8-bit variant last.
+  - {model: "2.1", quant: fp8}

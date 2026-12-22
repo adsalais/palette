@@ -1,0 +1,17 @@
+# Optional test if small features are poorly drawn at 512. Try --keep-going.
+name: lantern                  # Stable prefix across resolution folders.
+model: klein-q4                # Keep the smaller checkpoint for the first test.
+prompt: >-                     # Pick a subject with a distinct thin feature.
+  Single antique brass lantern with a large raised arch handle. Full object
+  centered in a three-quarter view. The handle is separated from the body
+  by a wide opening. Soft even lighting and a blank white studio background.
+seed: 127                      # Same starting seed. Composition may change with size.
+profile: balanced              # CPU text encoding, CUDA denoising and decoding.
+vram_gib: 5                    # Managed memory budget in GiB.
+measure: true                  # Record sampled GPU 0 usage alongside elapsed time.
+tile_vae: true                 # Reduce the decoding peak as the image gets larger.
+output: ../output/resolution   # Keep the test images together.
+jobs:                          # Increasing square side lengths in pixels.
+  - size: 512                  # Baseline for manual review.
+  - size: 640                  # Modest increase if the outline is unclear.
+  - size: 768                  # Optional stress test on a 6 GB GPU.

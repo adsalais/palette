@@ -1,0 +1,30 @@
+# First change only VRAM. Then hold VRAM at 5 GiB while limiting host weight memory.
+# These are engine budgets. Watch available system RAM separately on the 16 GB laptop.
+action: run                          # Measure one generation per budget.
+benchmark: true                      # Mark missing memory readings as inconclusive.
+model: klein-q4                      # Set --model klein-q5 to repeat with Q5.
+profile: low                         # Fix placement. Override with a stable profile from 03.
+ram_gib: 0                           # Default to automatic management of host weights.
+tile_vae: true                       # Keep VAE working memory comparable.
+cache: true                          # Match the studio's worker mode.
+isolate_jobs: true                   # Reset process RAM peaks for each trial.
+continue_on_error: true              # Keep testing after an unsuccessful budget.
+measure: true                        # Record GPU and engine RAM peaks.
+size: 512                            # Use the baseline square resolution.
+seed: 42                             # Keep the starting seed fixed.
+count: 1                             # One candidate per budget.
+prompt: >-                           # Repeat the same text workload.
+  One chestnut cow with two short cream horns. Full body in three-quarter view,
+  four separated hooves, space above the horns, soft light, white background.
+output: ../output/gpu-tests/04-budgets        # Keep these trials together.
+report: ../output/gpu-tests/04-budgets.jsonl  # Compare memory and elapsed time.
+jobs:                                # Start with more room for other GPU users.
+  - name: vram-4                     # Conservative GPU allowance.
+    vram_gib: 4                      # Limit managed GPU memory to 4 GiB.
+  - name: vram-4p5                   # Middle allowance.
+    vram_gib: 4.5                    # Limit managed GPU memory to 4.5 GiB.
+  - name: vram-5                     # Studio baseline with automatic RAM placement.
+    vram_gib: 5                      # Limit managed GPU memory to 5 GiB.
+  - name: vram-5-ram-6               # Compare with the previous row.
+    vram_gib: 5                      # Keep the same GPU budget.
+    ram_gib: 6                       # Limit managed host weight buffers to 6 GiB.

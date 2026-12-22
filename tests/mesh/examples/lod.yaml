@@ -1,0 +1,47 @@
+# Reuse the demo's saved octree without running the field or downloading models.
+# Run examples/demo.yaml first. To process a batch, replace inputs with a folder
+# of .svo.npz files from one grid. A command-line path also overrides inputs.
+action: lod
+# Paths in this file resolve relative to the examples directory.
+inputs: ../assets/demo/256/vase.svo.npz
+# Write PLYs, settings and optional previews under <output>/<model>/<grid>/.
+output: ../assets/lod
+# Choose exact halvings of the source. Intermediate grids need no output files.
+resolution: [128, 64, 32]
+# Use descendant normals and positions to fit the coarse surface. Use midpoint
+# for a faster comparison with vertices placed at averaged edge midpoints.
+reconstruction: guided
+# Keep separate sheets when signs are ambiguous or hide a thin wall and a finer
+# grid is available. False always emits one vertex per coarse crossing cell.
+protect_thin: true
+# Starting fraction of the finest LOD's triangles to keep. 0.5 targets 50%.
+# Reduced copies have a .keep-<fraction> filename suffix.
+simplify: 0.5
+# Multiply the fraction by this for each next requested grid, finest first.
+# Each grid sets a budget. Here 128 keeps 50%, 64 keeps 25%
+# and 32 keeps 12.5%. Use 1.0 for a fixed fraction or set both to 1.0 to skip.
+simplify_factor: 0.5
+# Reduce the preceding mesh to the new grid's budget. Use independent to
+# simplify each reconstructed grid separately instead.
+simplify_mode: progressive
+# Fit a point in 3D near the edge midpoint. Use edge for on-edge merges only.
+vertex_placement: optimal
+# Give extra weight to changes in surface normals and any vertex colors.
+protect_features: true
+# Prefer compact triangles and improve diagonals on nearly flat patches.
+optimize_triangles: true
+# Share UV vertices across larger connected patches when baking GLBs.
+# If the charts cannot fit, use the smaller tile layout automatically.
+optimize_uv: true
+# With normal_map enabled, auto reads the original Paint GLB when present.
+# paint requires it, voxel uses saved vertex colors and none disables color.
+lod_texture: auto
+# Preview each LOD using vertex normals and baked albedo when available.
+lod_previews: true
+# 0 uses only vertex normals. With the lod extra, try --normal-map 1024 to
+# add UV-mapped GLBs and normal PNGs at 1024, 512 and 256 pixels respectively.
+normal_map: 0
+# Skip completed levels with the same source hash and settings. True rebuilds.
+force: false
+# Append per-level counts, times and process RAM peaks for this source.
+report: ../assets/lod/measurements.jsonl

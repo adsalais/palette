@@ -1,0 +1,35 @@
+# Single-image geometry with Mini. Paths are relative to this YAML file.
+
+# Generate a reusable latent and decode it into a solid octree.
+action: run
+
+# Replace this with your image. A transparent background helps isolate the object.
+inputs: ../inputs/chair.png
+
+# Mini uses the original weights and ignores any quant setting.
+model: mini
+
+# Save the latent under mini/latents/ and geometry under mini/<resolution>/.
+output: ../assets
+
+# Final grid size in cells per axis. Increase to 512 for finer sampling.
+resolution: 256
+
+# Omit vertex offsets to save space. Set 6 or 8 to store positions per axis.
+offset_bits: 0
+
+# Use saved normals and corner signs to place vertices when building a mesh.
+reconstruction: guided
+
+# Write output/mini/128/chair.fp16.png at 512 x 512 pixels for the sample input.
+# The 256-grid folder gets the octree and PLY. Set 0 to skip the preview.
+preview: 128
+
+# Include a PLY mesh with normals alongside the compact octree.
+mesh: true
+
+# Change the seed to try another shape. Use a fresh output folder or --force.
+seed: 42
+
+# Diffusion steps per image. Fewer steps speed up generation but may change the result.
+steps: 30

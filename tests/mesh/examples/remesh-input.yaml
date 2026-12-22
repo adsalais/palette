@@ -1,0 +1,59 @@
+# Prepare a geometry-only source for a mesh remesher. The input is a saved
+# latent, so this workflow skips diffusion. Override it with your own latent.
+action: decode
+
+# Default to the 2.1 FP4 test result. Use a quality run for your final asset.
+inputs: ../assets/gpu-tests/2.1/latents/vase.fp4.latent.npz
+
+# Keep the original geometry here so you can remesh it several times.
+output: ../assets/remesh-input
+
+# Decode on the NVIDIA GPU. Use cpu if the VAE cannot fit.
+device: cuda
+
+# Width of the source grid. Use 1024 if smaller features justify the extra work.
+resolution: 512
+
+# Write one quick PNG per latent in the 128 folder. Set 0 to skip.
+# The 512 folder gets the source PLY and octree for remeshing.
+preview: 128
+
+# Start at 64. Use 128 for a more thorough search for isolated features.
+seed_grid: 64
+
+# Points per VAE call. Use a stable result from gpu-03-chunks.
+chunk: 1024
+
+# Omit vertex offsets for a compact remeshing source. Use 6 or 8 bits per
+# axis to keep explicit positions when precise dimensions matter.
+offset_bits: 0
+
+# Controls vertex placement only when offset_bits is 0. Choose guided for
+# smoother geometry or midpoint to use corner signs alone.
+reconstruction: guided
+
+# Lossless standard ZIP compression. Optional zstd requires the storage extra.
+compression: deflate
+
+# Export the triangulated source with vertex normals alongside the octree.
+# This prepares input for a separate remesher. It does not retopologize the mesh.
+mesh: true
+# Also produce smaller PLYs directly from the 512 octree. Remove lod to skip.
+lod: [128, 64, 32]
+# Preserve separate surfaces in ambiguous coarse cells when possible.
+protect_thin: true
+# Keep the reconstructed LODs intact. Try 0.5 for an extra reduction pass.
+simplify: 1.0
+# Render the coarse meshes for comparison, in remesh-input/lod/<model>/<grid>/.
+lod_previews: true
+# Use only vertex normals. Set 1024 with the lod extra to bake normal maps too.
+normal_map: 0
+
+# Skip color, UVs and the paint model. Unpainted trees have no RGB field.
+texture: false
+
+# Resume a previous decode when the settings and source match.
+force: false
+
+# Append point counts, time, archive size and GPU memory to this file.
+report: ../assets/remesh-input/measurements.jsonl

@@ -1,0 +1,50 @@
+# Compare four variants. Settings above jobs apply to both models.
+# All paths are relative to this YAML file.
+
+# Generate latents for each precision, unload diffusion, then decode the batch.
+action: run
+
+# Process every supported image in this folder, excluding subfolders.
+inputs: ../inputs
+
+# Write separate model folders. Filenames include fp4 or fp8.
+output: ../assets
+
+# Run fp8 and fp4 in separate workers. Choose either one to shorten the test.
+quant: fp4
+
+# Use the same random seed for each variant to make comparisons easier.
+seed: 42
+
+# Denoising steps per image and variant. Lower values shorten generation.
+steps: 30
+
+# Move image encoding to the CPU to reduce GPU memory use.
+cpu_conditioner: true
+
+# One 512 x 512 PNG per input, model and successful precision with a visible surface.
+# With both jobs, expect four PNGs under output/{2.0,2.1}/128/ per input.
+# Example files are chair.fp4.png and chair.fp8.png in each model folder.
+# The number is the grid width in cells. Set 0 to skip preview rendering.
+preview: 512
+
+# Save 256- and 512-grid octrees from the same latent. Only the preview grid
+# gets a PNG here. To render a target and export its mesh later, for example,
+# uv run --no-sync maquette mesh export output/2.1/512/ --output output/rendered
+resolution: [512]
+
+# Omit vertex offsets to save space. Set 6 or 8 to store positions per axis.
+offset_bits: 0
+
+# Use saved normals and corner signs to place vertices when building a mesh.
+reconstruction: guided
+
+# Points per decoder call. Reduce this value if decoding exhausts VRAM.
+chunk: 2048
+
+# Execute these jobs in order. Each inherits the shared settings above.
+# Uncomment the Mini job for a fifth PNG. Mini ignores quant and uses FP16 on CUDA.
+jobs:
+  # - model: mini   # Add output/mini/128/<stem>.fp16.png for each input.
+  - model: "2.0"  # Compare both precisions using the 2.0 shape model first.
+  #- model: "2.1"  # Repeat with the larger 2.1 shape model and its own decoder.

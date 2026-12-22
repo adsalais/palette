@@ -1,0 +1,32 @@
+# Optional accelerator test. First run gpu-00-probe with --fused.
+# Measure the denoiser alone. Compare encode times separately from model loading.
+# This produces latents only. Decode a latent with a nonzero preview to get a PNG.
+action: encode
+# Use the same reference for each implementation.
+inputs: vase.png
+# Select the larger shape model.
+model: "2.1"
+# Test FP4 by default. Override with --quant fp8 to repeat for FP8.
+quant: fp4
+# Triton requires CUDA here.
+device: cuda
+# Keep the image encoder off the GPU.
+cpu_conditioner: true
+# Load the same packed tensors in both trials when available.
+pack_cache: true
+# Use identical noise for both trials.
+seed: 42
+# Amortize the first Triton compilation over several sampling steps.
+steps: 10
+# Measure actual denoising on reruns.
+force: true
+# Append outcomes and timings for both implementations.
+report: ../assets/gpu-tests/fused.jsonl
+# Attempt both implementations even if the first fails.
+continue_on_error: true
+# Keep results in separate roots and switch the unpacking kernel.
+jobs:
+  # Baseline PyTorch lookup and scaling.
+  - {fused: false, output: ../assets/gpu-tests/pytorch}
+  # Experimental Triton lookup and scaling in one kernel.
+  - {fused: true, output: ../assets/gpu-tests/triton}

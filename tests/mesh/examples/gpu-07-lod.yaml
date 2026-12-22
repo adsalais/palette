@@ -1,0 +1,27 @@
+# Platform test 07. Run after gpu-04-resolution, or supply another saved tree.
+# This stage measures CPU time and process RAM. No CUDA, weights or latent needed.
+# If 1024 did not fit, pass the 512 or 256 tree on the command line instead.
+# For a CPU-only trial, use output/demo/256/vase.svo.npz after examples/demo.yaml.
+action: lod
+# Use the highest successful grid. Match the model and precision from test 04.
+inputs: ../assets/gpu-tests/refinement/2.1/1024/vase.fp4.svo.npz
+# Keep the results separate from the decoder outputs and the regular workflow.
+output: ../assets/gpu-tests/lod
+# Reduce once for all three targets. Lower grids can lose cavities or thin walls.
+resolution: [128, 64, 32]
+# Fit the surface from signs, normals and descendant positions.
+reconstruction: guided
+# Use the next finer grid to separate thin walls. Compare --no-protect-thin.
+protect_thin: true
+# Baseline keeps all reconstructed triangles. Test 08 measures simplification.
+simplify: 1.0
+# Save a PNG at every grid. Use --no-lod-previews for mesh-only timings.
+lod_previews: true
+# Baseline uses vertex normals. Repeat with --normal-map 1024 to include GLBs
+# and tangent-space PNGs, using the lod or paint extra. Compare lod_source rows.
+normal_map: 0
+# Rerun the work for each measurement, even when the previous files still exist.
+force: true
+# JSON Lines. Compare triangles, ambiguous_cells, seconds and process_peak_mib.
+# The first lod row includes shared reduction work. lod_source includes loading.
+report: ../assets/gpu-tests/lod.jsonl

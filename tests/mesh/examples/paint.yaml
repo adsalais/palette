@@ -1,0 +1,27 @@
+# Paint existing octrees, possibly on another machine. Paths are relative to this file.
+
+# Load the painter once for the batch. The shape models are unnecessary.
+action: paint
+
+# Use normals and corner signs for trees without stored vertex positions.
+reconstruction: guided
+
+# One .svo.npz file, a list of files, or a folder of octrees at one resolution.
+# Painting records the settings in each tree and writes a textured GLB beside it.
+# Both FP4 and FP8 trees are processed if present in this folder.
+inputs: ../assets/2.1/256
+
+# Folder containing the original images. Filenames and file hashes must match.
+references: ../inputs
+
+# Square texture size in pixels. Choose 512, 1024 or 2048. Larger maps need more memory.
+size: 512
+# Keep the texture in the GLB. Enable this for RGB in the octree, source
+# preview and full-resolution PLY. Repainting with false removes old voxel RGB.
+store_voxel_colors: false
+
+# Triangle target for the mesh copy used for UV mapping. The octree stays at full detail.
+max_faces: 60000
+
+# Optional. Uncomment to repaint matching outputs without regenerating geometry.
+# force: true

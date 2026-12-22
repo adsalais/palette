@@ -1,0 +1,31 @@
+# Platform test 09. Compare progressive simplification with tests 07 and 08.
+# Reuse the saved octree on CPU without loading the model.
+action: lod
+# Override with a successful 512 or 256 tree if the 1024 run did not fit.
+inputs: ../assets/gpu-tests/refinement/2.1/1024/vase.fp4.svo.npz
+# Write a separate set of meshes and previews under <model>/<grid>/.
+output: ../assets/gpu-tests/progressive
+# Build the three grids independently from the same original octree.
+resolution: [128, 64, 32]
+# Use descendant normals and corner signs to place coarse vertices.
+reconstruction: guided
+# Keep thin walls separate when the coarse signs are ambiguous.
+protect_thin: true
+# Starting fraction to keep at the finest requested grid. Use 1 for all.
+simplify: 0.5
+# Multiply the keep fraction by this at each subsequent requested grid.
+# 0.5 gives 50%, 25%, 12.5%. Try 0.8 for 50%, 40%, 32% or 1 for 50% at all
+# grids. Each target is relative to that grid before edge collapses.
+simplify_factor: 0.5
+# Reduce each grid separately for comparison with the chained meshes in 10.
+simplify_mode: independent
+# Render each reduced PLY. Check the silhouette, rim and cavity at 32.
+lod_previews: true
+# Use 0 for geometry only. With the lod extra, pass --normal-map 1024 to
+# bake fine normals into a GLB at each level after simplification.
+normal_map: 0
+# Rebuild for repeatable timing. Set false to reuse completed meshes.
+force: true
+# Append timings and mesh counts. Compare fraction with triangles divided by
+# original_triangles. The simplifier can stop early to avoid unsafe merges.
+report: ../assets/gpu-tests/progressive.jsonl

@@ -1,0 +1,37 @@
+# Platform test 11. Run after 06. Only the lod extra is needed for this CPU step.
+action: lod
+# Keep the matching vase.fp16.paint-512.glb beside this saved Mini tree.
+inputs: ../assets/gpu-tests/mini/64/vase.fp16.svo.npz
+# Write each GLB, PLY and the associated PNGs under <model>/<grid>/.
+output: ../assets/gpu-tests/albedo
+# Use two grids because this test starts from a small 64-grid tree.
+resolution: [32, 16]
+# Fit the mesh from normals and corner signs.
+reconstruction: guided
+# Look for thin sheets at the next finer intermediate grid when available.
+protect_thin: true
+# Keep half the triangles of the first grid.
+simplify: 0.5
+# Keep a quarter of the second grid's original triangle count.
+simplify_factor: 0.5
+# Derive the distant mesh from the near mesh.
+simplify_mode: progressive
+# Fit nearby surface planes in 3D when safe.
+vertex_placement: optimal
+# Prefer preserving creases during simplification.
+protect_features: true
+# Favor shorter edges and improve triangle shapes.
+optimize_triangles: true
+# Pack neighboring triangles into connected charts.
+optimize_uv: true
+# Require the original painted atlas. To compare against voxel RGB, first run
+# test 06 with --store-voxel-colors, then use --lod-texture voxel and a new --output.
+lod_texture: paint
+# Bake both albedo and surface normals, first at 512 pixels then at 256.
+normal_map: 512
+# Preview each LOD with its baked albedo. The PLY has color per vertex.
+lod_previews: true
+# Rebuild to measure timing. Set false to reuse completed exports.
+force: true
+# Verify color_source is paint and compare UV vertex counts for each mesh.
+report: ../assets/gpu-tests/albedo.jsonl

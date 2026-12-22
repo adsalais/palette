@@ -1,0 +1,42 @@
+# Run 01 first. This full studio comparison requests 24 PNGs in four batches.
+# Use --count 1 for a short check or --count N to match your own Maximum batch.
+# Each pair changes only Low RAM. Full native batches stay enabled in both cases.
+action: run                       # Exercise the same generation and edit engine as the studio.
+benchmark: true                      # Mark missing memory readings as inconclusive.
+model: klein-q4                   # Model selector. Repeat with --model klein-q5 if desired.
+size: 512                         # Image size. The studio also offers 640 and 768.
+count: 6                          # Default studio maximum, requested in every trial.
+seed: 42                          # Visible starting seed. Hold it fixed across the four batches.
+profile: low                      # Low VRAM keeps Qwen3 and the VAE on CPU and Klein on CUDA.
+vram_gib: 5                       # Managed GPU budget in GiB.
+ram_gib: 0                        # Automatic host budget unless the Low RAM switch adds a cap.
+cache: true                       # Request the studio's persistent model context.
+sequential: false                 # Send the full batch in one call. Try --sequential separately.
+measure: true                     # Record GPU 0 memory and engine process RAM peaks.
+tile_vae: true                    # Keep VAE tiling enabled.
+steps: 4                          # Explicitly set the distilled model's sampling steps.
+cfg: 1                            # Explicitly set the guidance control.
+threads: 4                        # Limit CPU threads for comparable text and VAE work.
+reference_size: 0                 # Original reference edge, used by the two Edit trials.
+prompt: >-                        # Create prompt for the first two trials.
+  One chestnut cow with two short cream horns. Full body in three-quarter view,
+  four separated hooves, space above the horns, soft light, white background.
+isolate_jobs: true                # Start each batch cold so the process RAM peak is independent.
+continue_on_error: true           # Record the other mode even when one batch fails.
+output: ../output/gpu-tests/10-studio        # Save candidates and labeled review sheets.
+report: ../output/gpu-tests/10-studio.jsonl  # Compare low_ram and effective_ram_gib per batch.
+jobs:                             # Keep the same source, prompt and seed within each pair.
+  - name: create-auto             # Full Create batch with automatic host weight placement.
+    low_ram: false                # Low RAM unchecked.
+  - name: create-low-ram          # Repeat Create with a smaller managed host budget.
+    low_ram: true                 # Low RAM checked, a 4 GiB cap with the above settings.
+  - name: edit-auto               # Full instruction-edit batch with the same baseline cow.
+    low_ram: false                # Low RAM unchecked.
+    reference: &cow ../output/gpu-tests/01-baseline/klein-q4/512/cow-s42.png  # First 01 PNG.
+    prompt: &edit >-              # Edit instruction. The next job reuses it verbatim.
+      Double the length of both horns, keeping the cow's face, markings, pose,
+      camera angle and background unchanged.
+  - name: edit-low-ram            # Repeat Edit with Low RAM enabled.
+    low_ram: true                 # Apply the same 4 GiB managed weight cap as Create.
+    reference: *cow               # Reuse the exact input from the preceding trial.
+    prompt: *edit                 # Reuse the same instruction.

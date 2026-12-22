@@ -1,0 +1,34 @@
+# Requires a worker built with maquette image setup for meaningful warm measurements.
+# A prebuilt CLI reports off for every row. The cache check then exits with code 2.
+action: run                          # Measure real requests within one CLI workflow.
+benchmark: true                      # Mark missing memory readings as inconclusive.
+model: klein-q4                      # Keep the checkpoint loaded between compatible calls.
+profile: low                         # Fix placement to keep the context compatible.
+vram_gib: 5                          # Managed GPU budget in GiB.
+ram_gib: 0                           # Automatic host weight management.
+tile_vae: true                       # Keep tiling unchanged.
+cache: true                          # Request persistent model reuse.
+isolate_jobs: false                  # Share the worker so the second request can be warm.
+continue_on_error: false             # Stop if a preceding request failed to prime the cache.
+measure: true                        # Worker RAM peak spans the lifetime of the reused process.
+size: 512                            # Keep image dimensions fixed.
+seed: 42                             # Repeat the same starting seed.
+count: 1                             # Measure one request at a time.
+prompt: >-                           # Used by the cold, warm and uncached trials.
+  One chestnut cow with two short cream horns. Full body in three-quarter view,
+  four separated hooves, space above the horns, soft light, white background.
+output: ../output/gpu-tests/06-cache        # Keep one PNG per request.
+report: ../output/gpu-tests/06-cache.jsonl  # Compare cache and seconds_for_batch.
+jobs:                                # Order matters for this test.
+  - name: cold                       # First request includes model startup.
+    expect_cache: "cold"             # Check actual worker reuse for this trial.
+  - name: warm                       # Repeat the same request on the loaded context.
+    expect_cache: "warm"             # Check actual worker reuse for this trial.
+  - name: new-prompt                 # Check that a different prompt also reuses the context.
+    expect_cache: "warm"             # Check actual worker reuse for this trial.
+    prompt: >-                       # Change the subject while keeping model settings fixed.
+      A single terracotta water jug with an open loop handle, whole object
+      visible from a three-quarter angle, soft light on white.
+  - name: uncached                   # Return to the original prompt for a one-shot baseline.
+    expect_cache: "off"             # Check actual worker reuse for this trial.
+    cache: false                     # Unload the worker first and release weights on exit.

@@ -1,0 +1,17 @@
+# Only after one cow succeeds. Increase count gradually, as batch memory can grow.
+model: klein-q5                # Distilled Klein 4B Q5_K_M.
+profile: balanced              # Encode the text on CPU and sample on CUDA.
+count: 3                       # Three variations for each prompt in a single model load.
+seed: 73                       # Initial seed for each batch.
+size: 512                      # Side of every output image.
+output: ../output/batch        # Folder for grouped PNGs and a labeled review sheet.
+jobs:                          # Both prompts can reuse one loaded model.
+  - name: stool                # Prefix for candidates from the first prompt.
+    prompt: >-                 # Describe simple surfaces and avoid overlapping parts.
+      A single wooden three-legged stool, thick round seat and three distinct
+      splayed legs, slight overhead view, soft light, white background.
+      Entire object in frame with a narrow margin on all sides.
+  - name: jug                  # Prefix for the second batch.
+    prompt: >-                 # Ask for negative space around the handle.
+      One terracotta jug with a large arched handle, opening clearly visible.
+      Whole object in a three-quarter side view, evenly lit against plain white.

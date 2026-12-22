@@ -1,0 +1,4 @@
+# Run after building or selecting sd-cli. No checkpoint, image or download required.
+action: probe                         # Inspect hardware, engine flags and worker support.
+cpu: false                            # Check NVIDIA GPU 0. True skips the NVIDIA checks.
+report: ../output/gpu-tests/00-probe.jsonl  # Append system details and the outcome here.

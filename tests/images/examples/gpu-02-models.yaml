@@ -1,0 +1,24 @@
+# Fetch both checkpoints first. The encoder, VAE, prompt and starting seed stay fixed.
+action: run                          # Generate one image for each checkpoint.
+benchmark: true                      # Mark missing memory readings as inconclusive.
+profile: low                         # Use CUDA for Klein and CPU for Qwen3 and the VAE.
+vram_gib: 5                          # Managed GPU budget in GiB.
+ram_gib: 0                           # Automatic host weight placement.
+tile_vae: true                       # Keep VAE tiling enabled for both models.
+cache: true                          # Match the studio's model caching mode.
+isolate_jobs: true                   # Release each worker so peaks start from a fresh process.
+continue_on_error: true              # Try the other checkpoint even if one fails.
+measure: true                        # Record GPU and engine RAM peaks where available.
+size: 512                            # Compare the same square resolution.
+seed: 42                             # Identical starting seed for both precisions.
+count: 1                             # One image per model.
+prompt: >-                           # Inspect the same subject and details side by side.
+  One chestnut cow with two short cream horns. Full body in three-quarter view,
+  four separated hooves, space above the horns, soft light, white background.
+output: ../output/gpu-tests/02-models        # Separate model folders and a shared review sheet.
+report: ../output/gpu-tests/02-models.jsonl  # Record successes and errors.
+jobs:                                # Only the Klein diffusion weights change.
+  - name: q4                         # Label the smaller model in the report.
+    model: klein-q4                  # Q4_K_M diffusion checkpoint.
+  - name: q5                         # Label the larger model in the report.
+    model: klein-q5                  # Q5_K_M diffusion checkpoint.

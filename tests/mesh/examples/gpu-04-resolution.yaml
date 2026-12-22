@@ -1,0 +1,32 @@
+# Run after gpu-02-models. Test progressive refinement without repeating diffusion.
+# Decode one saved latent in a single process.
+action: decode
+# Replace with any successful 2.0, 2.1 or Mini latent, or pass its path on the CLI.
+inputs: ../assets/gpu-tests/2.1/latents/vase.fp4.latent.npz
+# A separate root keeps the comparison grids and their preview.
+output: ../assets/gpu-tests/refinement
+# Run the geometry decoder on the NVIDIA GPU.
+device: cuda
+# One latent, four grids. Remove 1024 for a shorter test.
+resolution: [128, 256, 512, 1024]
+# Omit vertex offsets to save space. Set 6 or 8 to store positions per axis.
+offset_bits: 0
+# Use saved normals and corner signs to place vertices when building a mesh.
+reconstruction: guided
+# Render one 512 x 512 PNG from the 128 grid. The other grids get octrees only.
+# Use gpu-07-lod.yaml afterwards to measure CPU meshing separately from CUDA.
+# To render the saved 1024 grid and export a PLY later, run from the project directory
+# uv run --no-sync maquette mesh export output/gpu-tests/refinement/2.1/1024/
+preview: 128
+# All levels share the same starting search grid.
+seed_grid: 64
+# Override with the fastest stable value from gpu-03-chunks.
+chunk: 1024
+# Avoid extra CPU work and disk use at large resolutions.
+mesh: false
+# Keep the separate paint model unloaded.
+texture: false
+# Reuse successful lower grids on retry. Pass --force to measure the entire sweep again.
+force: false
+# Append per-resolution measurements. Cached rows are marked explicitly.
+report: ../assets/gpu-tests/resolution.jsonl

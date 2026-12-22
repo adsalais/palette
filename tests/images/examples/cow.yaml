@@ -1,0 +1,28 @@
+# Start here. One reference image for inspection, with extra space above the horns.
+name: cow                      # Filename prefix. A repeat gets a version suffix.
+model: klein-q4                # Distilled FLUX.2 Klein 4B Q4_K_M.
+prompt: >-                     # Describe one object, a readable outline and the view.
+  A studio product photograph of one sturdy chestnut cow with a white blaze
+  on its forehead and two short cream horns. Full body from a slightly elevated
+  three-quarter side view. The cow stands still with its four legs slightly
+  staggered, all four hooves visible and separated. Both horn tips and the
+  entire tail are in frame. Center the animal and leave a little room above
+  the horns. Soft even light, sharp contours, plain white seamless background.
+size: 512                      # Square side in pixels, a multiple of 16.
+seed: 42                       # Repeat the same start or change it to try a new cow.
+count: 1                       # Images in one sd-cli invocation. Start with one.
+steps: null                    # Use this model's default iteration count, 4 for Klein.
+cfg: null                      # Use the model's guidance scale, 1 for distilled Klein.
+profile: balanced              # Qwen on CPU, denoising and tiled decoding on GPU.
+vram_gib: 5                    # Managed GPU memory budget. Leave room for the desktop.
+ram_gib: 0                     # Automatic RAM placement. A positive value caps managed host weights.
+low_ram: false                 # True caps managed host weights at 4 GiB or the smaller manual limit.
+cache: true                    # Reuse a compatible model until the workflow ends.
+sequential: false              # True generates one image at a time with successive seeds.
+reference_size: null           # Fit the source to the output edge. Zero keeps its original size.
+measure: true                  # Sample GPU 0 memory and the engine process RAM peak.
+tile_vae: true                 # Decode in overlapping tiles to reduce peak memory.
+threads: null                  # Let sd-cli choose how many CPU threads to use.
+reference: null                # Set a source path for Klein instruction editing.
+mask: null                     # Optional grayscale edit mask. Black keeps original pixels.
+output: ../output              # Paths in YAML are relative to the file.

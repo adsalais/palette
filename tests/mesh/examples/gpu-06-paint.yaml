@@ -1,0 +1,19 @@
+# Optional final test after gpu-01-mini. Requires the paint extra and CUDA rasterizer.
+# Paint the Mini mesh. Inspect the textured GLB or run test 11 for color previews.
+action: paint
+# Use normals and corner signs for trees without stored vertex positions.
+reconstruction: guided
+# One small geometry result from the Mini test.
+inputs: ../assets/gpu-tests/mini/64/vase.fp16.svo.npz
+# The original reference image lives alongside this YAML file.
+references: .
+# Smallest supported texture width and height in pixels.
+size: 512
+# Leave the texture in the GLB. Use true for the optional voxel comparison in 11.
+store_voxel_colors: false
+# Simplification target for the UV-mapped copy.
+max_faces: 12000
+# Repeat the painting stage on subsequent runs.
+force: true
+# Append GPU peaks and errors separately from geometry measurements.
+report: ../assets/gpu-tests/paint.jsonl

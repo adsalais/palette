@@ -1,0 +1,46 @@
+# A CPU-only comparison. Run with uv run --no-sync maquette mesh --config examples-mesh/normal-guided.yaml
+# Output paths are relative to this file. Compare the three vase.png files
+# in the reference, midpoint and guided folders under demo/128/.
+# The compact repack step creates only an octree. Both exports read that file.
+jobs:
+  # Create an analytic vase with the original vertex positions as a reference.
+  - action: demo
+    # Keep reference files separate from the reconstructed meshes.
+    output: ../assets/normal-guided/reference
+    # Use 128 cells per axis for a quick test.
+    resolution: 128
+    # Render a PNG from the same grid.
+    preview: 128
+    # Override the zero-offset default only for the 8-bit reference mesh.
+    offset_bits: 8
+    # Save the original triangles as a PLY for comparison.
+    mesh: true
+
+  # Make one smaller archive without any vertex positions.
+  - action: repack
+    # Use the vase from the previous job.
+    inputs: ../assets/normal-guided/reference/demo/128/vase.svo.npz
+    # Each export below reads this same file.
+    output: ../assets/normal-guided/compact
+    # Only corner signs and normals are available for vertex reconstruction.
+    offset_bits: 0
+    # Overwrite the test copy on reruns, keeping the reference unchanged.
+    force: true
+
+  # Export the old baseline as a PLY and a PNG.
+  - action: export
+    # Read the compact archive without changing it.
+    inputs: ../assets/normal-guided/compact/demo/128/vase.svo.npz
+    # Save this baseline in its own folder.
+    output: ../assets/normal-guided/midpoint
+    # Place each crossing halfway along its grid edge.
+    reconstruction: midpoint
+
+  # Export the new method as a PLY and a PNG.
+  - action: export
+    # Reuse the identical compact archive.
+    inputs: ../assets/normal-guided/compact/demo/128/vase.svo.npz
+    # Save the remeshing input separately from the baseline.
+    output: ../assets/normal-guided/guided
+    # Fit local planes using normals, corner signs and adjacent surface cells.
+    reconstruction: guided

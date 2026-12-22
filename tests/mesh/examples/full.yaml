@@ -1,0 +1,150 @@
+# Complete image-to-3D workflow. Paths are relative to this YAML file.
+# Inspect the settings from the project directory before loading any models.
+# uv run --no-sync maquette mesh --config examples-mesh/full.yaml --dry-run
+# Command-line flags override these settings, e.g. --quant fp8 --no-texture.
+
+# Generate all latents, release the denoiser, decode geometry, then optionally paint.
+action: run
+
+# Use one image, a list of paths, or a folder. Subfolders are skipped.
+# Give each image a unique filename stem. Transparent PNGs work well.
+inputs: ../inputs
+
+# Root directory for <model>/latents/ and <model>/<resolution>/.
+output: ../assets
+
+# Choose mini, "2.0" or "2.1". Keep version numbers quoted.
+model: "2.0"
+
+# Denoiser weight precision for 2.0 and 2.1. Mini ignores this setting.
+# fp4 uses less memory, fp8 retains more precision, both runs each in turn.
+quant: fp4
+
+# Use cuda for NVIDIA GPUs or cpu for slower geometry inference.
+# Painting requires CUDA even if geometry runs on the CPU.
+device: cuda
+
+# Run the image encoder on the CPU to save VRAM at the cost of system RAM.
+cpu_conditioner: true
+
+# Random seed for diffusion. Keep it fixed when comparing quantizations.
+seed: 42
+
+# Number of denoising steps per image. More steps take longer.
+steps: 30
+
+# Target cells per axis. Use a single value or a list such as [256, 512].
+# Each target samples the same latent. Larger grids take more time and space.
+resolution: 256
+
+# Grid size for the first preview, capped at the smallest target. Set 0 to skip.
+# Each successful precision with a surface gets a 512 x 512 PNG at that grid.
+# For quant: both, look for <stem>.fp4.png and <stem>.fp8.png under <model>/128/.
+# Higher geometry grids get octrees and optional PLYs. Painting adds PNGs below.
+preview: 128
+
+# Coarse search grid lower limit (8 to 128). The decoder halves the target to
+# find its starting grid. Try 128 at a 512 target to detect smaller features.
+seed_grid: 64
+
+# Maximum points per decoder call. Lower to 1024 if decoding runs out of VRAM.
+chunk: 2048
+
+# Also export a binary PLY at every target resolution. The octree is always saved.
+mesh: true
+
+# After painting, derive all three LODs from the largest target octree.
+# Each grid must divide that target by a power of two. Use --no-lod to skip.
+# Each precision gets separate meshes in ../assets/lod/<model>/<grid>/.
+lod: [128, 64, 32]
+# Use connected patches from the next finer grid for overlapping or hidden thin surfaces.
+protect_thin: true
+# Starting fraction of triangles to keep at the finest LOD before baking.
+# The full-resolution PLY stays unchanged.
+simplify: 0.5
+# Multiply the fraction by this per requested LOD, from finest to coarsest.
+# These values target 50%, 25% and 12.5% of each grid's own triangles.
+# Use 1.0 for constant retention or set both values to 1.0 to skip reduction.
+simplify_factor: 0.5
+# Reduce the preceding mesh to the new grid's budget. Use independent to
+# simplify each reconstructed grid separately instead.
+simplify_mode: progressive
+# Fit a point in 3D near the edge midpoint. Use edge for on-edge merges only. 
+vertex_placement: optimal
+# Give extra weight to changes in surface normals and any vertex colors.
+protect_features: true
+# Prefer compact triangles and improve diagonals on nearly flat patches.
+optimize_triangles: true
+# Share UV vertices across larger connected patches when baking GLBs.
+# If the charts cannot fit, use the smaller tile layout automatically.
+optimize_uv: true
+# With normal_map enabled, auto reads the original Paint GLB when present.
+# paint requires it, voxel uses saved vertex colors and none disables color.
+lod_texture: auto
+# Write a shaded PNG per LOD using its baked albedo when available.
+lod_previews: true
+# The paint extra includes SciPy. Also write a GLB and tangent-space normal PNG
+# per grid, using the original fine normals. With Paint, add the albedo PNG
+# to the GLB and save it alongside. The size halves with each grid.
+# Use 0 for vertex normals only. This setting is independent of texture.size.
+normal_map: 1024
+
+# This block enables painting on all target grids after the decoder unloads.
+# Replace the entire block with "texture: false" to generate geometry only.
+# Painting writes a UV-mapped GLB beside the tree. The LODs use its atlas.
+# The source PLY and preview stay uncolored unless you enable voxel RGB below.
+texture:
+  # Texture width and height in pixels. Choose 512, 1024 or 2048.
+  size: 512
+
+  # Triangle target for the simplified mesh used for painting.
+  # Lower values reduce UV mapping work. The original octree keeps its detail.
+  max_faces: 60000
+
+  # Skip per-voxel color storage. Set true for colored full-resolution PLYs
+  # and source previews. The textured LODs work with either value.
+  store_voxel_colors: false
+
+  # Optional directory containing the original images. run uses inputs by default.
+  # references: ../inputs
+
+# Reuse matching cached files. Set true to regenerate and overwrite outputs.
+# If you change the seed or steps, use true or choose a new output directory.
+force: false
+
+# Optional local model directory containing config.yaml and model.fp16.*.
+# Leave commented to download or reuse the official Hugging Face checkpoint.
+# weights: ../weights/hunyuan3d-dit-v2-1
+
+# Keep packed FP4 or FP8 denoiser tensors between runs. Disable to save disk space.
+pack_cache: true
+
+# Optional directory for packed weights. Defaults to ~/.cache/hy3d.
+# cache_dir: ../assets/packed
+
+# Enable experimental Triton unpacking on CUDA only after testing with probe --fused.
+fused: false
+
+# Optional path for per-stage JSON Lines timing, memory and error reports.
+# report: ../assets/run.jsonl
+
+# For a multi-job workflow use true to keep trying later jobs after a failure.
+continue_on_error: false
+
+# Version 3 stores one byte of corner signs and two bytes of normal per surface
+# leaf. Each mixed parent uses an 8-bit child mask plus one shared full/empty bit.
+# Zero omits stored vertex positions. Use 6 or 8 bits per axis for finer placement.
+# This setting is independent of the FP4 or FP8 denoiser weights.
+offset_bits: 0
+
+# With zero offset bits, use normals and signs to reconstruct the mesh.
+# Set midpoint for the quicker sign-only method. Stored offsets take priority.
+reconstruction: guided
+
+# Use deflate for ordinary NPZ, zstd-fast for speed or zstd for storage.
+# Both Zstandard settings require the storage extra for writing and reading.
+compression: deflate
+
+# Only applies with store_voxel_colors enabled. True packs RGB into 16 bits
+# per leaf. False preserves full color using a palette or 24-bit RGB.
+rgb565: false

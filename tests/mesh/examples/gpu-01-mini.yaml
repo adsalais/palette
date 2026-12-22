@@ -1,0 +1,38 @@
+# First real model test. Run after the probe and setup.
+# Generate a latent, unload diffusion, then decode with the Mini VAE.
+action: run
+# Bundled transparent test image. A command-line image path overrides it.
+inputs: vase.png
+# Keep test outputs separate from ordinary runs.
+output: ../assets/gpu-tests
+# Mini always uses the original FP16 weights on CUDA.
+model: mini
+# Use the NVIDIA GPU for diffusion and the geometry decoder.
+device: cuda
+# Run the image encoder in system RAM to save VRAM.
+cpu_conditioner: true
+# Four steps exercise the network quickly. Use 30 to assess quality.
+steps: 4
+# Fixed diffusion noise for repeatable comparison.
+seed: 42
+# Save one small octree, with 64 cells per axis.
+resolution: 64
+# Omit vertex offsets to save space. Set 6 or 8 to store positions per axis.
+offset_bits: 0
+# Use saved normals and corner signs to place vertices when building a mesh.
+reconstruction: guided
+# Render a 512 x 512 PNG under output/gpu-tests/mini/64/vase.fp16.png.
+# The 64 is the octree grid width in cells. Set 0 to disable rendering.
+preview: 64
+# Start occupancy sampling at 64 cells per axis.
+seed_grid: 64
+# Limit how many points the geometry decoder evaluates at once.
+chunk: 1024
+# Skip the additional PLY export.
+mesh: false
+# Test painting separately.
+texture: false
+# Measure a real run each time, overwriting only the matching test files.
+force: true
+# Append per-stage timing and memory readings here.
+report: ../assets/gpu-tests/mini.jsonl

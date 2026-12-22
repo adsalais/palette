@@ -1,0 +1,40 @@
+# Platform test 10. Run after 04 with the lod extra. Compare against test 09
+# with --normal-map 1024. This CPU stage never loads the neural networks.
+action: lod
+# Replace with another saved 1024, 512 or 256 tree, including the demo vase.
+inputs: ../assets/gpu-tests/refinement/2.1/1024/vase.fp4.svo.npz
+# Use a separate root to preserve the comparison meshes from tests 07 to 09.
+output: ../assets/gpu-tests/quality
+# Reconstruct grids to set triangle budgets, in decreasing order.
+resolution: [128, 64, 32]
+# Use fine normals and corner signs to reconstruct the surface.
+reconstruction: guided
+# Check the next finer grid for hidden walls and separate overlapping sheets.
+protect_thin: true
+# Start with half the finest mesh's triangles.
+simplify: 0.5
+# Halve that fraction at each subsequent grid for 50%, 25% and 12.5%.
+simplify_factor: 0.5
+# Reduce the preceding mesh to the new grid's budget. Use independent to
+# simplify each reconstructed grid separately instead.
+simplify_mode: progressive
+# Fit a point in 3D near the edge midpoint. Use edge for on-edge merges only.
+vertex_placement: optimal
+# Give extra weight to changes in surface normals and any vertex colors.
+protect_features: true
+# Prefer compact triangles and improve diagonals on nearly flat patches.
+optimize_triangles: true
+# Share UV vertices across larger connected patches when baking GLBs.
+# If the charts cannot fit, use the smaller tile layout automatically.
+optimize_uv: true
+# With normal_map enabled, auto reads the original Paint GLB when present.
+# paint requires it, voxel uses saved vertex colors and none disables color.
+lod_texture: auto
+# Save a vertex-shaded PNG of each PLY to inspect the silhouette.
+lod_previews: true
+# Bake normals at 1024, 512 and 256 pixels. Set 0 for geometry only.
+normal_map: 1024
+# Repeat all CPU work for timing. Use false for cached reruns.
+force: true
+# Compare original_triangles, input_triangles, triangles, glb_vertices and seconds.
+report: ../assets/gpu-tests/quality.jsonl
