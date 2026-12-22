@@ -204,10 +204,10 @@ class NormalBaker:
         self._index(points)
 
     @classmethod
-    def from_surface(cls, tree):
+    def from_points(cls, points, normals):
         baker = cls.__new__(cls)
-        baker.normals = oct_decode(tree.normals)
-        baker._index(np.asarray(tree.vertices(), np.float64))
+        baker.normals = normals
+        baker._index(np.asarray(points, np.float64))
         return baker
 
     def _index(self, points):

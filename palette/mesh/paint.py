@@ -8,11 +8,12 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from . import storage
+from .clean import clean
 from .files import OCTREE, metadata, needs_export
 from .metrics import measure, recover
 from .models import VENDOR, digest
 from .preview import render, render_textured
-from .surface import Surface, chunks, oct_decode
+from .surface import Surface, chunks
 
 
 PAINT_REPO = "tencent/Hunyuan3D-2"
@@ -164,6 +165,8 @@ def load_painter(size):
     from hy3dgen.texgen.utils.multiview_utils import Multiview_Diffusion_Net
     from transformers import CLIPImageProcessor, CLIPTextModel, CLIPTokenizer
 
+    from .finish import fill_unpainted
+
     class StagedPaint(Hunyuan3DPaintPipeline):
         def load_models(self):
             root = Path(self.config.multiview_ckpt_path)
@@ -185,6 +188,16 @@ def load_painter(size):
             views.device, views.view_size, views.pipeline = "cuda", VIEW_SIZE, pipe
             self.models = {"delight_model": lambda image: image, "multiview_model": views}
 
+        def texture_inpaint(self, texture, mask):
+            # The stock version loops over every triangle corner in Python (20 s at 2048 px).
+            points, faces, uv, uv_faces = self.render.get_mesh()
+            if not np.array_equal(faces, uv_faces):
+                raise RuntimeError("The painter returned separate UV indices")
+            image = fill_unpainted(
+                texture.cpu().numpy(), mask > 0, points, faces, uv * [1, -1] + [0, 1]
+            )
+            return torch.from_numpy(image).float().to(texture.device)
+
     return StagedPaint(config)
 
 
@@ -199,13 +212,13 @@ def reference(tree_path, directory, sources=None):
     return src
 
 
-def mesh_for_paint(tree, max_faces, vertices):
+def mesh_for_paint(surface, max_faces):
     import trimesh
 
     mesh = trimesh.Trimesh(
-        vertices=vertices,
-        faces=np.concatenate(list(tree.triangles())),
-        vertex_normals=oct_decode(tree.normals),
+        vertices=surface.points,
+        faces=surface.faces,
+        vertex_normals=surface.normals,
         process=False,
     )
     if len(mesh.faces) > max_faces:
@@ -324,12 +337,12 @@ def bake_colors(points, mesh):
     return rgb
 
 
-def export_painted(path, tree, mesh):
+def export_painted(path, surface, mesh):
     from .finish import save_painted
 
     # trimesh keeps the UV origin at the bottom left.
     uv = np.asarray(mesh.visual.uv) * [1, -1] + [0, 1]
-    save_painted(path, tree, mesh.vertices, mesh.faces, uv, mesh.visual.material.image)
+    save_painted(path, surface, mesh.vertices, mesh.faces, uv, mesh.visual.material.image)
 
 
 def paint_settings(args, tree):
@@ -339,7 +352,7 @@ def paint_settings(args, tree):
         model="paint-2.0-turbo",
         transfer_version=2,
         # Changes when the exported geometry or its shading does.
-        export_version=2,
+        export_version=3,
         view_size=VIEW_SIZE,
         remove_light=args.remove_light,
         rgb565=args.rgb565 and args.store_voxel_colors,
@@ -439,7 +452,9 @@ def paint_trees(args, paths, sources, cleaned):
             with Image.open(unlit) as image:
                 rgb = image.convert("RGB")
             vertices = tree.vertices()
-            mesh = mesh_for_paint(tree, args.max_faces, vertices)
+            surface = clean(vertices, np.concatenate(list(tree.triangles())))
+            print(f"Cleaned: {surface.dropped} loose pieces removed, {surface.split} joints separated")
+            mesh = mesh_for_paint(surface, args.max_faces)
             textured = pipe(mesh=mesh, image=rgb)
             tree.rgb = bake_colors(vertices, textured) if args.store_voxel_colors else None
             tree.rgb565 = settings["rgb565"]
@@ -448,11 +463,11 @@ def paint_trees(args, paths, sources, cleaned):
             tree.paint = settings
             # A stopped build must never leave half a file behind under the final name.
             partial = out.with_name(out.stem + ".partial.glb")
-            export_painted(partial, tree, textured)
+            export_painted(partial, surface, textured)
             partial.replace(out)
             tree.save(path, meta)
             print(f"Saved {out} and updated {path}", flush=True)
-            del mesh, textured, vertices
+            del mesh, textured, vertices, surface
         png, ply = path.with_name(name + ".png"), path.with_name(name + ".ply")
         if png.exists() and png.samefile(src):
             # A standalone reference can live next to a tree with the same stem.
