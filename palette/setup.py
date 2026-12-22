@@ -31,7 +31,7 @@ def engine(folder):
         print(f"  Keeping {binary}")
         return
     if platform.system() != "Linux" or platform.machine() != "x86_64":
-        raise RuntimeError("The bundled engine is for Linux x86-64. Build one with: maquette image setup")
+        raise RuntimeError("The bundled engine is for Linux x86-64. Build one with: palette image setup")
     if folder.exists():
         raise RuntimeError(f"{folder} exists without sd-cli. Move it aside and run this again.")
     with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".sd-") as tmp:
@@ -137,7 +137,7 @@ def isolated(target, *params):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="maquette setup", description=__doc__)
+    p = argparse.ArgumentParser(prog="palette setup", description=__doc__)
     p.add_argument("--image-model", choices=["klein-q4", "klein-q5"], default="klein-q4")
     p.add_argument("--shape-model", choices=["2.0", "2.1", "mini"], default="2.0")
     p.add_argument("--quant", choices=["fp4", "fp8"], default="fp4", help="packed shape model precision")
@@ -174,7 +174,7 @@ def main(argv=None):
         print(f"\nIncomplete: {', '.join(failed)}. Fix the messages above and run this again.", file=sys.stderr)
         return 1
     if not args.dry_run:
-        print("\nReady. Start the studio with ./maquette.sh")
+        print("\nReady. Start the studio with ./palette.sh")
     return 0
 
 
@@ -183,15 +183,15 @@ def select_engine():
     from .images.backend import BUILD_ROOT, installed_devices
 
     binary = Path("sd/sd-cli").resolve()
-    if os.getenv("MAQUETTE_SD_CLI") or (BUILD_ROOT / "build/bin/sd-cli").is_file() or not binary.is_file():
+    if os.getenv("PALETTE_SD_CLI") or (BUILD_ROOT / "build/bin/sd-cli").is_file() or not binary.is_file():
         return
-    os.environ["MAQUETTE_SD_CLI"] = str(binary)
-    if os.getenv("MAQUETTE_DEVICE") or os.getenv("GGML_VK_VISIBLE_DEVICES"):
-        os.environ.setdefault("MAQUETTE_DEVICE", "vulkan0")
+    os.environ["PALETTE_SD_CLI"] = str(binary)
+    if os.getenv("PALETTE_DEVICE") or os.getenv("GGML_VK_VISIBLE_DEVICES"):
+        os.environ.setdefault("PALETTE_DEVICE", "vulkan0")
         return
     found = installed_devices(binary)
     index = next((i for i, name in found if "nvidia" in name.lower()), found[0][0] if found else None)
     if index is not None:
         # Hide other GPUs, so an integrated one is never picked by automatic placement.
         os.environ["GGML_VK_VISIBLE_DEVICES"] = index
-        os.environ["MAQUETTE_DEVICE"] = "vulkan0"
+        os.environ["PALETTE_DEVICE"] = "vulkan0"

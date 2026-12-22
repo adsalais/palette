@@ -73,7 +73,7 @@ const modeKey = () => editing ? "edit" : "create";
 
 async function request(path, data, mime, revision = library?.revision) {
   const response = await fetch("/api/" + path, data === undefined ? {} : {
-    method:"POST", headers:{"Content-Type":mime || "application/json","X-Maquette-Revision":revision || ""},
+    method:"POST", headers:{"Content-Type":mime || "application/json","X-Palette-Revision":revision || ""},
     body:mime ? data : JSON.stringify(data)
   });
   const result = await response.json();
@@ -133,7 +133,7 @@ function saveDraft() {
   } catch { /* Private browsing may disable storage. */ }
 }
 async function restore() {
-  draftKey = "maquette.v1."+library.workspace;
+  draftKey = "palette.v1."+library.workspace;
   let saved;
   try {
     const stored = JSON.parse(localStorage.getItem(draftKey+".presets"));
@@ -158,7 +158,7 @@ async function restore() {
 function cacheInfo(engine) {
   if (!engine) return;
   const model = engine.loaded;
-  $("#cacheStatus").textContent = !engine.available ? "Cache unavailable · run uv run maquette image setup" :
+  $("#cacheStatus").textContent = !engine.available ? "Cache unavailable · run uv run palette image setup" :
     model ? (model.ready ? "Loaded · " : "Loading · ") + model.model + " · " + model.profile : "No model loaded";
   $("#cacheStatus").classList.toggle("ready", !!model?.ready);
   $("#cacheStatus").hidden = !engine.available;
@@ -205,7 +205,7 @@ function update() {
   const model = $("#model").value;
   let warning = "";
   if (library && !library.binary) warning = "Run ./install.sh to add the image engine, then restart the studio.";
-  else if (library?.missing.includes(model)) warning = "Download this model with uv run maquette image fetch --model " + model + ", then refresh.";
+  else if (library?.missing.includes(model)) warning = "Download this model with uv run palette image fetch --model " + model + ", then refresh.";
   $("#warning").textContent = warning;
   $("#warning").hidden = !warning;
   $("#unload").disabled = !!running || pending;

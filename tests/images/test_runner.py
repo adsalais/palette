@@ -9,9 +9,9 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from maquette.images.cli import main
-from maquette.images.models import MODELS
-from maquette.images.runner import gpu_usage
+from palette.images.cli import main
+from palette.images.models import MODELS
+from palette.images.runner import gpu_usage
 
 
 # Exercise the subprocess protocol with small solid-color test fixtures.
@@ -201,7 +201,7 @@ class RunTests(unittest.TestCase):
             kwargs["stdout"].write(b"1500\n2500\ninvalid\n2200\n")
             return monitor
 
-        with patch("maquette.images.runner.subprocess.Popen") as popen, contextlib.redirect_stdout(io.StringIO()):
+        with patch("palette.images.runner.subprocess.Popen") as popen, contextlib.redirect_stdout(io.StringIO()):
             monitor = popen.return_value
             popen.side_effect = sample
             with gpu_usage(True) as result:
@@ -210,8 +210,8 @@ class RunTests(unittest.TestCase):
             monitor.terminate.assert_called_once()
 
     def test_reference_scaling_and_original_option(self):
-        from maquette.images.workflow import Job
-        from maquette.images.runner import run_job
+        from palette.images.workflow import Job
+        from palette.images.runner import run_job
 
         src = self.root / "large.png"
         Image.new("RGB", (1024, 512), "white").save(src)
@@ -231,7 +231,7 @@ class RunTests(unittest.TestCase):
     def test_parallel_publication_and_rollback(self):
         import os
         from concurrent.futures import ThreadPoolExecutor
-        from maquette.images.images import publish, staged
+        from palette.images.images import publish, staged
 
         def write(i):
             with staged(self.root) as tmp:
@@ -252,12 +252,12 @@ class RunTests(unittest.TestCase):
                 raise OSError("interrupted")
             return link(src, dest)
 
-        with patch("maquette.images.images.os.link", side_effect=fail_json), self.assertRaises(OSError):
+        with patch("palette.images.images.os.link", side_effect=fail_json), self.assertRaises(OSError):
             write(17)
         self.assertEqual(len(list(self.root.glob("*.png"))), 16)
 
     def test_invalid_sidecar_dimensions_ignored(self):
-        from maquette.images.cli import edit_defaults
+        from palette.images.cli import edit_defaults
 
         src = self.root / "src.png"
         Image.new("RGB", (32, 32)).save(src)

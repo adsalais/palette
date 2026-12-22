@@ -11,10 +11,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from maquette.images.cli import main
-from maquette.images.engine import mark_worker
-from maquette.images.models import MODELS
-from maquette.images.workflow import load_workflow
+from palette.images.cli import main
+from palette.images.engine import mark_worker
+from palette.images.models import MODELS
+from palette.images.workflow import load_workflow
 
 ROOT = Path(__file__).resolve().parents[2]
 ENGINE = r"""
@@ -82,7 +82,7 @@ class ProbeTests(unittest.TestCase):
         )
         self.monitor.chmod(0o700)
         self.enterContext(patch.dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"]))
-        os.environ.pop("MAQUETTE_DEVICE", None)  # The fake engine lists cuda0.
+        os.environ.pop("PALETTE_DEVICE", None)  # The fake engine lists cuda0.
 
     def make_weights(self):
         for model in MODELS.values():

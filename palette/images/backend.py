@@ -19,8 +19,8 @@ BUILD_ROOT = Path(".vendor") / f"sd-{TAG}"
 
 
 def executable(explicit: str | None) -> str:
-    if explicit or os.getenv("MAQUETTE_SD_CLI"):
-        return os.path.expanduser(explicit or os.environ["MAQUETTE_SD_CLI"])
+    if explicit or os.getenv("PALETTE_SD_CLI"):
+        return os.path.expanduser(explicit or os.environ["PALETTE_SD_CLI"])
     local = BUILD_ROOT / "build/bin/sd-cli"
     return str(local.resolve()) if local.is_file() else "sd-cli"
 
@@ -38,9 +38,9 @@ def installed_devices(binary) -> list[tuple[str, str]]:
 
 def device() -> str:
     """GPU used by the GPU profiles, as sd-cli --list-devices names it: cuda0, vulkan0..."""
-    name = os.getenv("MAQUETTE_DEVICE", "").strip() or "cuda0"
+    name = os.getenv("PALETTE_DEVICE", "").strip() or "cuda0"
     if not re.fullmatch(r"[a-z]+[0-9]+", name, re.IGNORECASE):
-        raise ValueError(f"MAQUETTE_DEVICE must be a device name such as cuda0 or vulkan0, not {name!r}")
+        raise ValueError(f"PALETTE_DEVICE must be a device name such as cuda0 or vulkan0, not {name!r}")
     return name.lower()
 
 
@@ -163,7 +163,7 @@ def _probe(binary, cpu, row):
             raise RuntimeError(f"Unexpected nvidia-smi output: {result.stdout.strip()}") from exc
         print(f"GPU 0: {name}, driver {driver}, {free} of {total} MiB free")
     if not (path := shutil.which(binary)):
-        raise RuntimeError(f"{binary} missing. Run maquette image setup or specify --sd-cli PATH.")
+        raise RuntimeError(f"{binary} missing. Run palette image setup or specify --sd-cli PATH.")
     print(f"Checking {path}")
     help_text = subprocess.run(
         [path, "--help"], capture_output=True, text=True, errors="replace", timeout=10
@@ -196,7 +196,7 @@ def _probe(binary, cpu, row):
         row["missing_flags"] = missing
         raise RuntimeError(f"Check your sd-cli build ({TAG}). Missing options: {', '.join(missing)}")
     row["cache_available"] = supports_cache(binary)
-    print("Persistent worker:", "available" if row["cache_available"] else "unavailable, run maquette image setup")
+    print("Persistent worker:", "available" if row["cache_available"] else "unavailable, run palette image setup")
     if not cpu and "--list-devices" in flags:
         gpu = row["device"] = device()
         devices = subprocess.run(
@@ -207,7 +207,7 @@ def _probe(binary, cpu, row):
         kind, index = re.fullmatch(r"([a-z]+)([0-9]+)", gpu).groups()
         if devices.returncode or not re.search(rf"\b{kind}[ :]*{index}\b", row["devices"], re.IGNORECASE):
             raise RuntimeError(
-                f"sd-cli could not list device {gpu}. Set MAQUETTE_DEVICE to a name listed above "
+                f"sd-cli could not list device {gpu}. Set PALETTE_DEVICE to a name listed above "
                 "and check the engine build and driver. " + devices.stderr.strip()
             )
         print(f"GPU profiles use {gpu}.")

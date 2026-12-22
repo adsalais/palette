@@ -322,82 +322,6 @@ wheels = [
 ]
 
 [[package]]
-name = "maquette"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "huggingface-hub" },
-    { name = "numpy" },
-    { name = "pillow" },
-    { name = "pyyaml" },
-    { name = "scipy" },
-]
-
-[package.optional-dependencies]
-inference = [
-    { name = "accelerate" },
-    { name = "diffusers" },
-    { name = "einops" },
-    { name = "omegaconf" },
-    { name = "onnxruntime" },
-    { name = "opencv-python-headless" },
-    { name = "pymeshlab" },
-    { name = "safetensors" },
-    { name = "scikit-image" },
-    { name = "timm" },
-    { name = "torch" },
-    { name = "torchvision" },
-    { name = "tqdm" },
-    { name = "transformers" },
-    { name = "trimesh" },
-]
-paint = [
-    { name = "fast-simplification" },
-    { name = "ninja" },
-    { name = "pybind11" },
-    { name = "pygltflib" },
-    { name = "setuptools" },
-    { name = "wheel" },
-    { name = "xatlas" },
-]
-storage = [
-    { name = "backports-zstd" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "accelerate", marker = "extra == 'inference'", specifier = "==1.6.0" },
-    { name = "backports-zstd", marker = "extra == 'storage'", specifier = ">=1.3,<2" },
-    { name = "diffusers", marker = "extra == 'inference'", specifier = "==0.32.2" },
-    { name = "einops", marker = "extra == 'inference'", specifier = "==0.8.1" },
-    { name = "fast-simplification", marker = "extra == 'paint'", specifier = ">=0.1.9" },
-    { name = "huggingface-hub", specifier = ">=0.34.2,<1" },
-    { name = "ninja", marker = "extra == 'paint'" },
-    { name = "numpy", specifier = "==2.2.6" },
-    { name = "omegaconf", marker = "extra == 'inference'", specifier = "==2.3.0" },
-    { name = "onnxruntime", marker = "extra == 'inference'", specifier = ">=1.20" },
-    { name = "opencv-python-headless", marker = "extra == 'inference'", specifier = "==4.11.0.86" },
-    { name = "pillow", specifier = ">=13.0.0,<14" },
-    { name = "pybind11", marker = "extra == 'paint'", specifier = ">=2.13" },
-    { name = "pygltflib", marker = "extra == 'paint'", specifier = ">=1.16" },
-    { name = "pymeshlab", marker = "extra == 'inference'", specifier = ">=2025.7" },
-    { name = "pyyaml", specifier = ">=6,<7" },
-    { name = "safetensors", marker = "extra == 'inference'", specifier = ">=0.5.3,<0.6" },
-    { name = "scikit-image", marker = "extra == 'inference'", specifier = "==0.25.2" },
-    { name = "scipy", specifier = ">=1.14" },
-    { name = "setuptools", marker = "extra == 'paint'", specifier = "<81" },
-    { name = "timm", marker = "extra == 'inference'", specifier = "==1.0.15" },
-    { name = "torch", marker = "extra == 'inference'", specifier = "==2.7.1" },
-    { name = "torchvision", marker = "extra == 'inference'", specifier = "==0.22.1" },
-    { name = "tqdm", marker = "extra == 'inference'", specifier = ">=4.66" },
-    { name = "transformers", marker = "extra == 'inference'", specifier = "==4.49.0" },
-    { name = "trimesh", marker = "extra == 'inference'", specifier = "==4.6.8" },
-    { name = "wheel", marker = "extra == 'paint'" },
-    { name = "xatlas", marker = "extra == 'paint'", specifier = ">=0.0.10" },
-]
-provides-extras = ["storage", "inference", "paint"]
-
-[[package]]
 name = "markupsafe"
 version = "3.0.4"
 source = { registry = "https://pypi.org/simple" }
@@ -692,6 +616,82 @@ sdist = { url = "https://files.pythonhosted.org/packages/c3/75/ffb1dc0ed12352139
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl", hash = "sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2", size = 140049 },
 ]
+
+[[package]]
+name = "palette"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "huggingface-hub" },
+    { name = "numpy" },
+    { name = "pillow" },
+    { name = "pyyaml" },
+    { name = "scipy" },
+]
+
+[package.optional-dependencies]
+inference = [
+    { name = "accelerate" },
+    { name = "diffusers" },
+    { name = "einops" },
+    { name = "omegaconf" },
+    { name = "onnxruntime" },
+    { name = "opencv-python-headless" },
+    { name = "pymeshlab" },
+    { name = "safetensors" },
+    { name = "scikit-image" },
+    { name = "timm" },
+    { name = "torch" },
+    { name = "torchvision" },
+    { name = "tqdm" },
+    { name = "transformers" },
+    { name = "trimesh" },
+]
+paint = [
+    { name = "fast-simplification" },
+    { name = "ninja" },
+    { name = "pybind11" },
+    { name = "pygltflib" },
+    { name = "setuptools" },
+    { name = "wheel" },
+    { name = "xatlas" },
+]
+storage = [
+    { name = "backports-zstd" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "accelerate", marker = "extra == 'inference'", specifier = "==1.6.0" },
+    { name = "backports-zstd", marker = "extra == 'storage'", specifier = ">=1.3,<2" },
+    { name = "diffusers", marker = "extra == 'inference'", specifier = "==0.32.2" },
+    { name = "einops", marker = "extra == 'inference'", specifier = "==0.8.1" },
+    { name = "fast-simplification", marker = "extra == 'paint'", specifier = ">=0.1.9" },
+    { name = "huggingface-hub", specifier = ">=0.34.2,<1" },
+    { name = "ninja", marker = "extra == 'paint'" },
+    { name = "numpy", specifier = "==2.2.6" },
+    { name = "omegaconf", marker = "extra == 'inference'", specifier = "==2.3.0" },
+    { name = "onnxruntime", marker = "extra == 'inference'", specifier = ">=1.20" },
+    { name = "opencv-python-headless", marker = "extra == 'inference'", specifier = "==4.11.0.86" },
+    { name = "pillow", specifier = ">=13.0.0,<14" },
+    { name = "pybind11", marker = "extra == 'paint'", specifier = ">=2.13" },
+    { name = "pygltflib", marker = "extra == 'paint'", specifier = ">=1.16" },
+    { name = "pymeshlab", marker = "extra == 'inference'", specifier = ">=2025.7" },
+    { name = "pyyaml", specifier = ">=6,<7" },
+    { name = "safetensors", marker = "extra == 'inference'", specifier = ">=0.5.3,<0.6" },
+    { name = "scikit-image", marker = "extra == 'inference'", specifier = "==0.25.2" },
+    { name = "scipy", specifier = ">=1.14" },
+    { name = "setuptools", marker = "extra == 'paint'", specifier = "<81" },
+    { name = "timm", marker = "extra == 'inference'", specifier = "==1.0.15" },
+    { name = "torch", marker = "extra == 'inference'", specifier = "==2.7.1" },
+    { name = "torchvision", marker = "extra == 'inference'", specifier = "==0.22.1" },
+    { name = "tqdm", marker = "extra == 'inference'", specifier = ">=4.66" },
+    { name = "transformers", marker = "extra == 'inference'", specifier = "==4.49.0" },
+    { name = "trimesh", marker = "extra == 'inference'", specifier = "==4.6.8" },
+    { name = "wheel", marker = "extra == 'paint'" },
+    { name = "xatlas", marker = "extra == 'paint'", specifier = ">=0.0.10" },
+]
+provides-extras = ["storage", "inference", "paint"]
 
 [[package]]
 name = "pillow"

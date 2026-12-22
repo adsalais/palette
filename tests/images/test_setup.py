@@ -5,7 +5,7 @@ import io
 import unittest
 from unittest.mock import patch
 
-from maquette import setup
+from palette import setup
 
 
 class SetupTests(unittest.TestCase):
@@ -36,7 +36,7 @@ class SetupTests(unittest.TestCase):
     def test_a_module_that_does_not_load_is_rebuilt(self):
         with (
             patch.object(setup, "rasterizer_loads", side_effect=[False, True]),
-            patch("maquette.mesh.models.setup") as sources,
+            patch("palette.mesh.models.setup") as sources,
             patch.object(setup.subprocess, "run") as build,
             contextlib.redirect_stdout(io.StringIO()),
         ):

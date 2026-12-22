@@ -10,8 +10,8 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from maquette.mesh import cli, paint, pipeline
-from maquette.mesh.surface import Surface, extract
+from palette.mesh import cli, paint, pipeline
+from palette.mesh.surface import Surface, extract
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "tests/mesh/examples"
 

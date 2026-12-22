@@ -1,4 +1,4 @@
-# Run with uv run maquette image run --config examples-image/cache.yaml after maquette image setup.
+# Run with uv run palette image run --config examples-image/cache.yaml after palette image setup.
 # Start a fresh command for the next measurement. A prebuilt CLI reports cache off.
 model: klein-q4                 # Change to klein-q5 after downloading its checkpoint.
 profile: low                    # Run Qwen and the VAE on the CPU for the 6 GB laptop.

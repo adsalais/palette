@@ -15,7 +15,7 @@ from .workflow import LOW_RAM_GIB, PROFILES, load_jobs, load_workflow, report_pa
 
 
 def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="maquette image", description="Generate or edit PNGs for manual review.")
+    p = argparse.ArgumentParser(prog="palette image", description="Generate or edit PNGs for manual review.")
     subs = p.add_subparsers(dest="action", required=True)
     setup = subs.add_parser("setup", help="build the pinned stable-diffusion.cpp CLI")
     setup.add_argument("--cpu", action="store_true", help="build without CUDA")
@@ -37,7 +37,7 @@ def parser() -> argparse.ArgumentParser:
     target.add_argument("--all", action="store_true", help="select every model")
     run = argparse.ArgumentParser(add_help=False)
     for sub in (probe, run, smoke):
-        sub.add_argument("--sd-cli", help="path to sd-cli (also MAQUETTE_SD_CLI)")
+        sub.add_argument("--sd-cli", help="path to sd-cli (also PALETTE_SD_CLI)")
     for sub in (fetch, run, smoke):
         sub.add_argument(
             "--weights", type=Path, default=Path("weights"), help="model root (default weights/)"
@@ -194,7 +194,7 @@ def main(argv=None) -> int:
             if keep is None:
                 keep = workflow.continue_on_error
             if not dry and shutil.which(binary) is None:
-                raise RuntimeError(f"{binary} missing. Run maquette image setup or specify --sd-cli PATH.")
+                raise RuntimeError(f"{binary} missing. Run palette image setup or specify --sd-cli PATH.")
             if download:
                 fetch_models([job.model for job in jobs], weights, dry)
             return runner.run(
@@ -208,7 +208,7 @@ def main(argv=None) -> int:
                 report=report,
             )
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, yaml.YAMLError) as exc:
-        print(f"maquette image: {exc}", file=sys.stderr)
+        print(f"palette image: {exc}", file=sys.stderr)
         return 1
     return 0
 

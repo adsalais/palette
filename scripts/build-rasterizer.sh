@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 root=$PWD
 source=$root/.vendor/Hunyuan3D-2/hy3dgen/texgen/custom_rasterizer
-[ -d "$source" ] || { echo "Run 'uv run --no-sync maquette mesh setup' first." >&2; exit 1; }
+[ -d "$source" ] || { echo "Run 'uv run --no-sync palette mesh setup' first." >&2; exit 1; }
 command -v nvcc >/dev/null || { echo "nvcc is missing. Install the CUDA toolkit." >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

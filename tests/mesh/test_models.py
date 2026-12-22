@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from maquette.mesh.models import Backend, checkpoint
+from palette.mesh.models import Backend, checkpoint
 
 
 @unittest.skipUnless(importlib.util.find_spec("torch"), "needs the inference extra")
@@ -14,7 +14,7 @@ class TestWeights(unittest.TestCase):
     def test_packed(self):
         import torch
 
-        from maquette.mesh.quant import PackedLinear, quantize
+        from palette.mesh.quant import PackedLinear, quantize
 
         torch.manual_seed(8)
         x = torch.randn(32, 128)
@@ -45,7 +45,7 @@ class TestWeights(unittest.TestCase):
     def test_fp4_encoding(self):
         import torch
 
-        from maquette.mesh.quant import PackedLinear
+        from palette.mesh.quant import PackedLinear
 
         layer = torch.nn.Linear(32, 1, bias=False)
         with torch.no_grad():
@@ -102,7 +102,7 @@ class TestWeights(unittest.TestCase):
 
         import torch
 
-        from maquette.mesh.quant import quantize
+        from palette.mesh.quant import quantize
 
         with TemporaryDirectory() as d:
             for mode in ("fp4", "fp8"):
@@ -155,11 +155,11 @@ class TestWeights(unittest.TestCase):
 
         import torch
 
-        from maquette.mesh.quant import PackedLinear
+        from palette.mesh.quant import PackedLinear
 
         if not torch.cuda.is_available() and os.environ.get("TRITON_INTERPRET") != "1":
             self.skipTest("requires CUDA or TRITON_INTERPRET=1")
-        from maquette.mesh.fused import unpack
+        from palette.mesh.fused import unpack
 
         for mode in ("fp4", "fp8"):
             layer = PackedLinear(torch.nn.Linear(96, 53).half(), mode)

@@ -11,16 +11,16 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from maquette.mesh import Surface, cli, extract, lods, paint, simplify
-from maquette.mesh.albedo import PaintAtlas, _read_paint
-from maquette.mesh.preview import render_textured
-from maquette.mesh.atlas import projected
-from maquette.mesh.glb import write_glb
-from maquette.mesh.models import digest
-from maquette.mesh.normalmap import _triangle_atlas
-from maquette.mesh.simplify import _improve_triangles, _quality, _relax_slivers
-from maquette.mesh.surface import MortonLeaves
-from maquette.mesh.thin import ClusterMesh, defects
+from palette.mesh import Surface, cli, extract, lods, paint, simplify
+from palette.mesh.albedo import PaintAtlas, _read_paint
+from palette.mesh.preview import render_textured
+from palette.mesh.atlas import projected
+from palette.mesh.glb import write_glb
+from palette.mesh.models import digest
+from palette.mesh.normalmap import _triangle_atlas
+from palette.mesh.simplify import _improve_triangles, _quality, _relax_slivers
+from palette.mesh.surface import MortonLeaves
+from palette.mesh.thin import ClusterMesh, defects
 
 
 def sphere(p):
@@ -160,7 +160,7 @@ class GeometryQualityTests(unittest.TestCase):
                     Image.open(src).save(folder / f"{key}.png")
 
             with (
-                patch("maquette.mesh.pipeline.isolated", lambda target, *params: target(*params)),
+                patch("palette.mesh.pipeline.isolated", lambda target, *params: target(*params)),
                 patch.object(paint, "delight_batch", clean),
                 patch.object(paint, "mesh_for_paint", return_value=None),
                 patch.object(paint, "load_painter", return_value=lambda **kwargs: painted) as load,
@@ -262,7 +262,7 @@ class AtlasTests(unittest.TestCase):
             glb = dest / "s.fp4.keep-0.5.glb"
             png = dest / "s.fp4.keep-0.5.albedo.png"
             for mode in ("--optimize-uv", "--no-optimize-uv"):
-                with patch("maquette.mesh.storage.read_rgb", side_effect=AssertionError("used voxel RGB")):
+                with patch("palette.mesh.storage.read_rgb", side_effect=AssertionError("used voxel RGB")):
                     cli.main([*base, mode, "--lod-previews"])
                 with Image.open(dest / "s.fp4.keep-0.5.png") as preview:
                     self.assertEqual(preview.size, (512, 512))

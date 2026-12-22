@@ -79,7 +79,7 @@ def quant(options):
 
 
 def command(folder, options):
-    result = [sys.executable, "-m", "maquette.mesh", "run", str(folder / "images")]
+    result = [sys.executable, "-m", "palette.mesh", "run", str(folder / "images")]
     result += ["--output", str(folder), "--report", str(folder / "report.jsonl")]
     result += ["--model", options["model"], "--steps", str(options["steps"]), "--seed", str(options["seed"])]
     if options["model"] != "mini":
@@ -318,8 +318,8 @@ class Batches:
         errors = [row for row in report(folder / "report.jsonl") if row.get("status") == "error"]
         if errors:
             return str(errors[0].get("error"))[:400]
-        last = next((line for line in reversed(lines) if line.startswith("maquette mesh:")), "")
-        return last.removeprefix("maquette mesh: ")[:400] or f"The pipeline stopped (exit {code}). Open the log."
+        last = next((line for line in reversed(lines) if line.startswith("palette mesh:")), "")
+        return last.removeprefix("palette mesh: ")[:400] or f"The pipeline stopped (exit {code}). Open the log."
 
     def outputs(self, folder, options, item):
         """Paths of everything worth keeping for one image. Missing files are None or left out."""

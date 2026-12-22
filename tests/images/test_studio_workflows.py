@@ -14,10 +14,10 @@ from PIL import Image
 import test_probes
 import test_web
 from test_web import exchange
-from maquette.images.engine import Engine, mark_worker
-from maquette.images.runner import run_job
-from maquette.studio.app import DEFAULTS, Studio
-from maquette.images.workflow import Job, load_workflow
+from palette.images.engine import Engine, mark_worker
+from palette.images.runner import run_job
+from palette.studio.app import DEFAULTS, Studio
+from palette.images.workflow import Job, load_workflow
 
 
 class StudioFlows(unittest.TestCase):
@@ -148,7 +148,7 @@ size=int(option("--width"))""",
             self.assertEqual(exchange(self.app, "/api/generate", {"prompt": "a"} | opt)[0], 400)
 
     def test_memory_api_tolerates_unavailable_gpu(self):
-        with patch("maquette.images.memory.subprocess.run", side_effect=FileNotFoundError) as run:
+        with patch("palette.images.memory.subprocess.run", side_effect=FileNotFoundError) as run:
             for _ in range(2):
                 code, data = exchange(self.app, "/api/memory")
                 self.assertEqual(code, 200)

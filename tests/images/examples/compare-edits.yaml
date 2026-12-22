@@ -1,5 +1,5 @@
 # Choose a single source manually and give each model the same edit instruction.
-# Override the sample path with "maquette image edit path/to/cow.png --config examples-image/compare-edits.yaml".
+# Override the sample path with "palette image edit path/to/cow.png --config examples-image/compare-edits.yaml".
 name: longer-horns             # Filename prefix. Each model gets its own directory.
 reference: ../inputs/cow.png   # Use the same original for both edits.
 prompt: >-                     # Request a specific change with clear preservation constraints.

@@ -4,10 +4,10 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from maquette.mesh import cli, pipeline
-from maquette.mesh.reconstruction import guided_offsets
-from maquette.mesh.storage import MIDPOINTS
-from maquette.mesh.surface import Surface, extract, oct_decode
+from palette.mesh import cli, pipeline
+from palette.mesh.reconstruction import guided_offsets
+from palette.mesh.storage import MIDPOINTS
+from palette.mesh.surface import Surface, extract, oct_decode
 
 
 def rms(a, b):

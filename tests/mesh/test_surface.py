@@ -6,9 +6,9 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from maquette.mesh import cli, files, pipeline
-from maquette.mesh.paint import reference
-from maquette.mesh.surface import (
+from palette.mesh import cli, files, pipeline
+from palette.mesh.paint import reference
+from palette.mesh.surface import (
     BOUND,
     EMPTY,
     FULL,

@@ -1,6 +1,6 @@
 # Complete image-to-3D workflow. Paths are relative to this YAML file.
 # Inspect the settings from the project directory before loading any models.
-# uv run --no-sync maquette mesh --config examples-mesh/full.yaml --dry-run
+# uv run --no-sync palette mesh --config examples-mesh/full.yaml --dry-run
 # Command-line flags override these settings, e.g. --quant fp8 --no-texture.
 
 # Generate all latents, release the denoiser, decode geometry, then optionally paint.

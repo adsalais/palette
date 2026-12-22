@@ -9,11 +9,11 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from maquette.mesh import Surface, cli, extract, lods, pipeline, simplify
-from maquette.mesh.lod import ambiguous_cells, lod_resolutions
-from maquette.mesh.normalmap import _pair_triangles
-from maquette.mesh.surface import MortonLeaves, oct_decode, xyz
-from maquette.mesh.thin import ClusterMesh, defects
+from palette.mesh import Surface, cli, extract, lods, pipeline, simplify
+from palette.mesh.lod import ambiguous_cells, lod_resolutions
+from palette.mesh.normalmap import _pair_triangles
+from palette.mesh.surface import MortonLeaves, oct_decode, xyz
+from palette.mesh.thin import ClusterMesh, defects
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "tests/mesh/examples"
 

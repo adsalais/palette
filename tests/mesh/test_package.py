@@ -6,15 +6,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from maquette.mesh import Surface, cli, pipeline
-from maquette.mesh.models import vendor_directory
+from palette.mesh import Surface, cli, pipeline
+from palette.mesh.models import vendor_directory
 
 
 class PackageTests(unittest.TestCase):
     def test_module_copies_examples_without_overwriting(self):
         with TemporaryDirectory() as tmp:
             dest = Path(tmp) / "workflows"
-            command = [sys.executable, "-m", "maquette.mesh", "examples", "--output", str(dest)]
+            command = [sys.executable, "-m", "palette.mesh", "examples", "--output", str(dest)]
             subprocess.run(command, capture_output=True, text=True, check=True)
             source = Path(__file__).resolve().parents[2] / "tests/mesh/examples"
             for path in [*source.glob("*.yaml"), source / "vase.png"]:
@@ -39,5 +39,5 @@ class PackageTests(unittest.TestCase):
             self.assertFalse(tree.contains([0, 0, 0]))
 
     def test_vendor_directory_override(self):
-        with TemporaryDirectory() as tmp, patch.dict(os.environ, {"MAQUETTE_VENDOR_DIR": tmp}):
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, {"PALETTE_VENDOR_DIR": tmp}):
             self.assertEqual(vendor_directory(), Path(tmp).resolve())

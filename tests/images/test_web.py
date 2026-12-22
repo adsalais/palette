@@ -15,10 +15,10 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from maquette.cli import main
-from maquette.images.models import MODELS
-from maquette.studio.app import DEFAULTS, Studio
-from maquette.studio.web import ASSETS, Handler
+from palette.cli import main
+from palette.images.models import MODELS
+from palette.studio.app import DEFAULTS, Studio
+from palette.studio.web import ASSETS, Handler
 
 
 class Wire:
@@ -48,7 +48,7 @@ def exchange(
     data = b"" if body is None else body if isinstance(body, bytes) else json.dumps(body).encode()
     headers = (
         f"{verb} {path} HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\n"
-        f"X-Maquette-Revision: {app.revision if revision is None else revision}\r\nCookie: {cookie}\r\nContent-Type: {mime}\r\nContent-Length: {len(data)}\r\n\r\n"
+        f"X-Palette-Revision: {app.revision if revision is None else revision}\r\nCookie: {cookie}\r\nContent-Type: {mime}\r\nContent-Length: {len(data)}\r\n\r\n"
     )
     wire = Wire(headers.encode() + data)
     Handler(wire, ("127.0.0.1", 100), SimpleNamespace(server_port=7860, studio=app, secret=secret))
@@ -88,7 +88,7 @@ for i in range(n):
 class StudioTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ))
-        os.environ.pop("MAQUETTE_DEVICE", None)  # Assertions expect the default cuda0.
+        os.environ.pop("PALETTE_DEVICE", None)  # Assertions expect the default cuda0.
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
@@ -134,8 +134,8 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(exchange(self.app, "/../pyproject.toml")[0], 404)
         self.assertEqual(exchange(self.app, "/image/../../file")[0], 400)
         with (
-            patch("maquette.studio.web.ThreadingHTTPServer") as server,
-            patch("maquette.studio.web.Studio"),
+            patch("palette.studio.web.ThreadingHTTPServer") as server,
+            patch("palette.studio.web.Studio"),
             redirect_stdout(StringIO()),
         ):
             self.assertEqual(main(["web", "--no-open", "--port", "8172"]), 0)
@@ -379,7 +379,7 @@ class StudioTests(unittest.TestCase):
                 trashed.append(path.name)
                 path.unlink()
 
-        self.enterContext(patch("maquette.images.gallery.trash", fake_trash))
+        self.enterContext(patch("palette.images.gallery.trash", fake_trash))
         self.assertEqual(self.generate(prompt="cow", count=2, seed=0)["state"], "done")
         item = exchange(self.app, "/api/gallery")[1]["items"][0]
         self.assertEqual(exchange(self.app, "/api/tags", {"id": item["id"], "tags": ["cow"]})[0], 200)
@@ -425,7 +425,7 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(exchange(self.app, "/api/gallery", secret="private")[0], 403)
         self.assertEqual(exchange(self.app, "/?access=private", secret="private")[0], 303)
         self.assertEqual(
-            exchange(self.app, "/api/gallery", secret="private", cookie="maquette=private")[0], 200
+            exchange(self.app, "/api/gallery", secret="private", cookie="palette=private")[0], 200
         )
 
     def test_unavailable_models_or_corrupt_record(self):
@@ -441,7 +441,7 @@ class StudioTests(unittest.TestCase):
 
     def test_persistent_smoke_and_studio_reuse(self):
         import textwrap
-        from maquette.images.engine import mark_worker
+        from palette.images.engine import mark_worker
 
         protocol = """
 import sys,os
@@ -496,12 +496,12 @@ while True:
         self.assertIsNotNone(worker.poll())
 
     def test_prepared_reference_reuse(self):
-        from maquette.images.runner import prepare
+        from palette.images.runner import prepare
 
         image = self.app.inputs / "reference.png"
         Image.new("RGB", (640, 640)).save(image)
         (item,) = self.app.snapshot()["items"]
-        with patch("maquette.images.runner.prepare", wraps=prepare) as prepare_image:
+        with patch("palette.images.runner.prepare", wraps=prepare) as prepare_image:
             for size in (512, 512, 640):
                 self.assertEqual(
                     self.generate(prompt="change", size=size, reference=item["id"])["state"], "done"
@@ -510,7 +510,7 @@ while True:
 
     def test_cancel_before_publication(self):
         import threading
-        import maquette.studio.app as studio
+        import palette.studio.app as studio
 
         entered = threading.Event()
         leave = threading.Event()
@@ -526,7 +526,7 @@ while True:
 
             return real(*args, **(kwargs | {"before_save": pause}))
 
-        with patch("maquette.studio.app.run_job", side_effect=delayed):
+        with patch("palette.studio.app.run_job", side_effect=delayed):
             status = self.app.submit({"prompt": "test"})
             try:
                 self.assertTrue(entered.wait(4))
@@ -569,8 +569,8 @@ while True:
         self.assertEqual(self.app.snapshot("generated")["total"], 10)
 
     def test_full_studio_probe_through_generation_api(self):
-        from maquette.studio.app import OPTIONS
-        from maquette.images.workflow import load_workflow
+        from palette.studio.app import OPTIONS
+        from palette.images.workflow import load_workflow
 
         config = Path(__file__).resolve().parents[2] / "tests/images/examples/gpu-10-studio.yaml"
         source = self.app.inputs / "cow.png"

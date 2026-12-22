@@ -1,4 +1,4 @@
-"""Run the CLI with python -m maquette.mesh."""
+"""Run the CLI with python -m palette.mesh."""
 
 from .cli import entrypoint
 

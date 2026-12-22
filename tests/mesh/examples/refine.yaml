@@ -22,7 +22,7 @@ reconstruction: guided
 # No PNGs in this workflow by default. Set 128 for one quick 512 x 512 PNG
 # per latent. A folder of FP4 and FP8 latents gives separate files for each.
 # To render all saved 512-grid trees later and write their PLYs, run
-# uv run --no-sync maquette mesh export output/2.1/512/ --output output/rendered
+# uv run --no-sync palette mesh export output/2.1/512/ --output output/rendered
 preview: 0
 
 # Maximum query points per decoder call. Lower to 1024 to reduce peak GPU memory.

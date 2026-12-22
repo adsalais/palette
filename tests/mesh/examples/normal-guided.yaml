@@ -1,4 +1,4 @@
-# A CPU-only comparison. Run with uv run --no-sync maquette mesh --config examples-mesh/normal-guided.yaml
+# A CPU-only comparison. Run with uv run --no-sync palette mesh --config examples-mesh/normal-guided.yaml
 # Output paths are relative to this file. Compare the three vase.png files
 # in the reference, midpoint and guided folders under demo/128/.
 # The compact repack step creates only an octree. Both exports read that file.

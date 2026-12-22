@@ -183,7 +183,7 @@ def run_job(
     for component in model.files:
         if not component.present(weights):
             raise RuntimeError(
-                f"Missing {component.filename}. Run maquette image fetch --model {job.model} or use --download."
+                f"Missing {component.filename}. Run palette image fetch --model {job.model} or use --download."
             )
     records = []
     batch, offset = resume or (secrets.token_hex(12), 0)
@@ -365,7 +365,7 @@ def _run(
     reviews = defaultdict(list)
     failures = 0
     if not dry_run and not engine.supported and any(j.cache for j in jobs):
-        print("Persistent worker unavailable. Each invocation loads weights. Run maquette image setup for caching.")
+        print("Persistent worker unavailable. Each invocation loads weights. Run palette image setup for caching.")
     for index, job in enumerate(jobs, 1):
         engine.check()
         print(f"[{index}/{len(jobs)}] {job.name} / {job.model} / {job.size} / {job.profile}", flush=True)
@@ -409,7 +409,7 @@ def smoke(binary, weights, output, model, profile):
     )
     with closing(Engine(binary, weights)) as engine:
         if not engine.supported:
-            raise RuntimeError("Run maquette image setup and select its sd-cli for the model cache smoke test.")
+            raise RuntimeError("Run palette image setup and select its sd-cli for the model cache smoke test.")
         original = None
         records = []
         for name in ("cold", "warm", "edit"):

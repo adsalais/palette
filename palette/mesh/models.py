@@ -48,13 +48,13 @@ def checkpoint_id(model, local):
 
 def vendor_directory():
     """Keep editable checkouts compatible and installed packages read-only."""
-    override = os.environ.get("MAQUETTE_VENDOR_DIR")
+    override = os.environ.get("PALETTE_VENDOR_DIR")
     if override:
         return Path(override).expanduser().resolve()
     root = Path(__file__).resolve().parents[2]
     if (root / "pyproject.toml").is_file() and (root / "tests/mesh/examples").is_dir():
         return root / ".vendor"
-    return Path.home() / ".cache" / "maquette" / "vendor"
+    return Path.home() / ".cache" / "palette" / "vendor"
 
 
 VENDOR = vendor_directory()
@@ -90,7 +90,7 @@ def setup(projects=None):
 def upstream(model):
     path = VENDOR / ("Hunyuan3D-2.1" if model == "2.1" else "Hunyuan3D-2")
     if not path.is_dir():
-        raise RuntimeError(f"Missing Tencent source at {path}. Run 'maquette mesh setup' first.")
+        raise RuntimeError(f"Missing Tencent source at {path}. Run 'palette mesh setup' first.")
     sys.path.insert(0, str(path / "hy3dshape" if model == "2.1" else path))
     return import_module("hy3dshape.pipelines" if model == "2.1" else "hy3dgen.shapegen.pipelines")
 

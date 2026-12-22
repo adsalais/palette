@@ -4,8 +4,8 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from maquette.mesh import cli, files, pipeline, storage
-from maquette.mesh.surface import Surface, extract
+from palette.mesh import cli, files, pipeline, storage
+from palette.mesh.surface import Surface, extract
 
 
 class StorageTests(unittest.TestCase):

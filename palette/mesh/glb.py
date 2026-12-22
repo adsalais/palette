@@ -47,7 +47,7 @@ def write_glb(path, positions, normals, tangents, uv, faces, rgb, normal_png, al
     primitive = dict(attributes=attrs, indices=attribute(faces.ravel(), "SCALAR", index_type), material=0)
     image = view(normal_png)
     scene = dict(
-        asset=dict(version="2.0", generator="maquette"),
+        asset=dict(version="2.0", generator="palette"),
         scene=0,
         scenes=[dict(nodes=[0])],
         nodes=[dict(mesh=0)],

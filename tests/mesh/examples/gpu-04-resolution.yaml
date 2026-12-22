@@ -16,7 +16,7 @@ reconstruction: guided
 # Render one 512 x 512 PNG from the 128 grid. The other grids get octrees only.
 # Use gpu-07-lod.yaml afterwards to measure CPU meshing separately from CUDA.
 # To render the saved 1024 grid and export a PLY later, run from the project directory
-# uv run --no-sync maquette mesh export output/gpu-tests/refinement/2.1/1024/
+# uv run --no-sync palette mesh export output/gpu-tests/refinement/2.1/1024/
 preview: 128
 # All levels share the same starting search grid.
 seed_grid: 64

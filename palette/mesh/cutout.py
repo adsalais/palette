@@ -21,7 +21,7 @@ VERSION = "isnet-1"
 
 
 def weights():
-    path = Path.home() / ".cache" / "maquette" / "isnet-general-use.onnx"
+    path = Path.home() / ".cache" / "palette" / "isnet-general-use.onnx"
     if path.is_file():
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -70,7 +70,7 @@ def load_matte():
 def _current(path, key):
     try:
         with Image.open(path, formats=["PNG"]) as image:
-            return image.text.get("maquette") == key
+            return image.text.get("palette") == key
     except OSError:
         return False
 
@@ -98,7 +98,7 @@ def cut_out(args, folder):
                     if not is_cut_out(rgba) or not rgba.getchannel("A").point(lambda a: a > 127).getbbox():
                         raise ValueError("Could not separate the subject from its background.")
                 info = PngInfo()
-                info.add_text("maquette", key)
+                info.add_text("palette", key)
                 work = dest.with_suffix(".tmp")
                 rgba.save(work, format="PNG", pnginfo=info)
                 work.replace(dest)

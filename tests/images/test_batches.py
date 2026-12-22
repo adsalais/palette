@@ -12,8 +12,8 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from maquette.mesh import cli
-from maquette.studio import batches
+from palette.mesh import cli
+from palette.studio import batches
 import test_web
 from test_web import exchange
 
@@ -43,7 +43,7 @@ PIPELINE = textwrap.dedent("""
             row(stage="paint", item=str(i))
     if mode == "stall":
         (folder / "pid").write_text("ready"); time.sleep(30)
-    if mode == "partial": sys.exit("maquette mesh: Decoding failed")
+    if mode == "partial": sys.exit("palette mesh: Decoding failed")
 """)
 
 
@@ -59,7 +59,7 @@ class BatchTests(unittest.TestCase):
             )
         )
         ready = {"shape": None, "texture": None}
-        self.enterContext(patch("maquette.studio.app.readiness", lambda: ready))
+        self.enterContext(patch("palette.studio.app.readiness", lambda: ready))
         self.ready = ready
 
     def library(self, *names):
@@ -235,7 +235,7 @@ class BatchTests(unittest.TestCase):
         self.assertIn("bad shape", result["message"])
         (batch,) = self.builds()
         self.assertEqual((batch["items"], [a["id"] for a in self.assets()]), (["b.png"], ["a"]))
-        self.assertIn(b"maquette mesh", exchange(self.app, "/build/" + batch["id"])[1])
+        self.assertIn(b"palette mesh", exchange(self.app, "/build/" + batch["id"])[1])
         self.mode = "ok"
         self.assertEqual(self.build(batch=batch["id"])[0], 202)
         self.assertEqual(self.wait()["state"], "done")

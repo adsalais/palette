@@ -1,4 +1,4 @@
-# Requires a worker built with maquette image setup for meaningful warm measurements.
+# Requires a worker built with palette image setup for meaningful warm measurements.
 # A prebuilt CLI reports off for every row. The cache check then exits with code 2.
 action: run                          # Measure real requests within one CLI workflow.
 benchmark: true                      # Mark missing memory readings as inconclusive.

@@ -1,4 +1,4 @@
-# Maquette
+# Palette
 
 A local studio that turns prompts or your own pictures into textured 3D assets. Everything runs on your own GPU, one model at a time, so a 6 GB laptop card is enough.
 
@@ -28,7 +28,7 @@ If `nvcc --version` shows a release older than 12.4, install `g++-12` instead of
 
 ```bash
 ./install.sh
-./maquette.sh
+./palette.sh
 ```
 
 The second command opens the studio at <http://127.0.0.1:7860>. Press Ctrl+C in the terminal to stop it.
@@ -101,9 +101,9 @@ assets/dwarf/
 | `output/` | Generated images with their settings, plus tags and stars |
 | `assets/` | One folder per source image. Unfinished builds stay in `assets/.work/` until they complete |
 | `weights/`, `sd/`, `.vendor/` | Image models, image engine, Hunyuan3D sources |
-| `~/.cache/huggingface`, `~/.cache/hy3d`, `~/.cache/maquette` | Hunyuan3D weights, the packed copy, background removal |
+| `~/.cache/huggingface`, `~/.cache/hy3d`, `~/.cache/palette` | Hunyuan3D weights, the packed copy, background removal |
 
-Use other folders with `./maquette.sh --inputs DIR --output DIR --assets DIR`. Other options: `--port`, `--no-open`, and `--private` on a shared computer.
+Use other folders with `./palette.sh --inputs DIR --output DIR --assets DIR`. Other options: `--port`, `--no-open`, and `--private` on a shared computer.
 
 **Coming from a version with an Approved tab?** The first start stars the originals of everything in `approved/` and keeps their tags. An approved image whose original is gone is copied to `inputs/`. The folder itself is left alone and no longer used.
 
@@ -115,32 +115,32 @@ Use other folders with `./maquette.sh --inputs DIR --output DIR --assets DIR`. O
 - **Textures stopped working after a `uv` command.** Plain `uv sync` and `uv run` remove the rasterizer. Use `uv run --no-sync`, and `./install.sh` to repair.
 - **Out of GPU memory.** Close other programs that use the GPU. For images, choose **More options → One image at a time**.
 - **A build failed.** Its card in **3D assets** links to the log.
-- **The page looks outdated after an update.** Restart `./maquette.sh` and reload.
+- **The page looks outdated after an update.** Restart `./palette.sh` and reload.
 
 ## Command line
 
 Everything also works without the studio, with more options such as simplified meshes for games:
 
 ```bash
-uv run --no-sync maquette image run -p "One clay jug on white"
-uv run --no-sync maquette mesh run inputs/lamp.png --mesh
+uv run --no-sync palette image run -p "One clay jug on white"
+uv run --no-sync palette mesh run inputs/lamp.png --mesh
 ```
 
 Ready-made workflows are kept in `tests/images/examples/` and `tests/mesh/examples/`. Copy them before running them, because their paths are relative to the copy:
 
 ```bash
-uv run --no-sync maquette image examples --output examples-image
-uv run --no-sync maquette mesh examples --output examples-mesh
+uv run --no-sync palette image examples --output examples-image
+uv run --no-sync palette mesh examples --output examples-mesh
 ```
 
 ## Develop
 
 | Path | Contents |
 |---|---|
-| `maquette/studio/` | Web server, job queue, 3D builds and the page itself (`static/`) |
-| `maquette/images/` | Image generation, library, tags and stars |
-| `maquette/mesh/` | Shapes, octrees, painting. Runs as separate processes to free memory between stages |
-| `maquette/setup.py`, `scripts/` | Installer |
+| `palette/studio/` | Web server, job queue, 3D builds and the page itself (`static/`) |
+| `palette/images/` | Image generation, library, tags and stars |
+| `palette/mesh/` | Shapes, octrees, painting. Runs as separate processes to free memory between stages |
+| `palette/setup.py`, `scripts/` | Installer |
 
 The tests need no GPU and no weights:
 

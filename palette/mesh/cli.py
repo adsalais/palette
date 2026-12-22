@@ -36,7 +36,7 @@ def reconstruction_option(parser):
 
 def parse(argv=None):
     cli = argparse.ArgumentParser(
-        prog="maquette mesh",
+        prog="palette mesh",
         description=__doc__,
         epilog="Use --config FILE for YAML settings and --dry-run to inspect jobs.",
     )
@@ -366,4 +366,4 @@ def entrypoint(argv=None):
     try:
         main(argv)
     except (ValueError, RuntimeError, FileNotFoundError, ModuleNotFoundError) as exc:
-        sys.exit(f"maquette mesh: {exc}")
+        sys.exit(f"palette mesh: {exc}")

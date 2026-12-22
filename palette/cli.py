@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-USAGE = """usage: maquette {setup,web,image,mesh} ...
+USAGE = """usage: palette {setup,web,image,mesh} ...
 
   setup   download the engine and quantized models, then prepare textures
   web     open the studio: create or import images, star them, build 3D assets
@@ -15,7 +15,7 @@ Add --help after a command for its options."""
 
 
 def web_parser():
-    p = argparse.ArgumentParser(prog="maquette web", description="Open the local studio on 127.0.0.1.")
+    p = argparse.ArgumentParser(prog="palette web", description="Open the local studio on 127.0.0.1.")
     p.add_argument("--private", action="store_true", help="require a per-session browser link")
     p.add_argument("--port", type=int, default=7860, help="local port (default 7860)")
     p.add_argument("--inputs", type=Path, default=Path("inputs"), help="folder of imported images")
@@ -23,7 +23,7 @@ def web_parser():
     p.add_argument("--output", type=Path, default=Path("output"), help="image generation and history folder")
     p.add_argument("--assets", type=Path, default=Path("assets"), help="folder of finished 3D assets")
     p.add_argument("--no-open", action="store_true", help="print the URL without opening a browser")
-    p.add_argument("--sd-cli", help="path to sd-cli (also MAQUETTE_SD_CLI)")
+    p.add_argument("--sd-cli", help="path to sd-cli (also PALETTE_SD_CLI)")
     p.add_argument("--weights", type=Path, default=Path("weights"), help="image model root")
     return p
 
@@ -57,10 +57,10 @@ def main(argv=None):
         try:
             serve(**args)
         except (OSError, ValueError) as exc:
-            print(f"maquette: {exc}", file=sys.stderr)
+            print(f"palette: {exc}", file=sys.stderr)
             return 1
         return 0
-    print(f"maquette: unknown command {command!r}\n\n{USAGE}", file=sys.stderr)
+    print(f"palette: unknown command {command!r}\n\n{USAGE}", file=sys.stderr)
     return 2
 
 

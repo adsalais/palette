@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 import numpy as np
 
-from maquette.mesh import cli, pipeline
-from maquette.mesh.models import checkpoint_id
+from palette.mesh import cli, pipeline
+from palette.mesh.models import checkpoint_id
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "tests/mesh/examples"
 

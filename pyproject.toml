@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "maquette"
+name = "palette"
 version = "0.1.0"
 description = "Local image to 3D studio: generate or import references, approve them, batch octrees and textured meshes"
 readme = "README.md"
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-maquette = "maquette.cli:entrypoint"
+palette = "palette.cli:entrypoint"
 
 [project.optional-dependencies]
 storage = ["backports.zstd>=1.3,<2"]
@@ -30,13 +30,13 @@ inference = [
 paint = ["pygltflib>=1.16", "xatlas>=0.0.10", "pybind11>=2.13", "ninja", "setuptools<81", "wheel", "fast-simplification>=0.1.9"]
 
 [tool.hatch.build.targets.wheel]
-include = ["/maquette/**", "/tests/images/examples/*.yaml", "/tests/mesh/examples/*.yaml", "/tests/mesh/examples/vase.png"]
+include = ["/palette/**", "/tests/images/examples/*.yaml", "/tests/mesh/examples/*.yaml", "/tests/mesh/examples/vase.png"]
 dev-mode-dirs = ["."]
 
 [tool.hatch.build.targets.wheel.sources]
-"maquette" = "maquette"
-"tests/images/examples" = "maquette/images/examples"
-"tests/mesh/examples" = "maquette/mesh/examples"
+"palette" = "palette"
+"tests/images/examples" = "palette/images/examples"
+"tests/mesh/examples" = "palette/mesh/examples"
 
 [tool.ruff]
 line-length = 108

@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from maquette.images.backend import command
-from maquette.images.cli import main
-from maquette.images.models import File, MODELS
-from maquette.images.workflow import Job, load_jobs
+from palette.images.backend import command
+from palette.images.cli import main
+from palette.images.models import File, MODELS
+from palette.images.workflow import Job, load_jobs
 
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "tests/images/examples"
@@ -25,7 +25,7 @@ def arguments(**options):
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ))
-        os.environ.pop("MAQUETTE_DEVICE", None)  # Assertions expect the default cuda0.
+        os.environ.pop("PALETTE_DEVICE", None)  # Assertions expect the default cuda0.
 
     def test_instruction_editing_required(self):
         self.assertEqual(set(MODELS), {"klein-q4", "klein-q5"})
@@ -79,7 +79,7 @@ class WorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             config = Path(temp, "invalid.yaml")
             config.write_text("prompt: cow\njobs:\n  - model: klein-q5\n  - steps: -19")
-            with patch("maquette.images.cli.runner.run") as run, contextlib.redirect_stderr(io.StringIO()):
+            with patch("palette.images.cli.runner.run") as run, contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(main(["run", "--config", str(config), "--dry-run"]), 1)
                 run.assert_not_called()
 
@@ -144,7 +144,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(cpu[cpu.index("--backend") + 1], "cpu")
 
     def test_device(self):
-        with patch.dict(os.environ, MAQUETTE_DEVICE="Vulkan1"):
+        with patch.dict(os.environ, PALETTE_DEVICE="Vulkan1"):
             self.assertIn("diffusion=vulkan1,te=cpu,vae=vulkan1", arguments())
             self.assertIn("diffusion=vulkan1,te=cpu,vae=cpu", arguments(profile="low"))
             staged = arguments(profile="staged")
@@ -152,8 +152,8 @@ class WorkflowTests(unittest.TestCase):
             cpu = arguments(profile="cpu")
             self.assertEqual(cpu[cpu.index("--backend") + 1], "cpu")
         for bad in ("cuda", "cuda0,vae=cpu", "../x0"):
-            with self.subTest(bad=bad), patch.dict(os.environ, MAQUETTE_DEVICE=bad):
-                with self.assertRaisesRegex(ValueError, "MAQUETTE_DEVICE"):
+            with self.subTest(bad=bad), patch.dict(os.environ, PALETTE_DEVICE=bad):
+                with self.assertRaisesRegex(ValueError, "PALETTE_DEVICE"):
                     arguments()
 
     def test_duplicate_keys_and_limits(self):
@@ -177,7 +177,7 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             arguments(low_ram=1)
         for option, enabled in [("--low-ram", True), ("--no-low-ram", False)]:
-            with patch("maquette.images.cli.runner.run", return_value=0) as run:
+            with patch("palette.images.cli.runner.run", return_value=0) as run:
                 self.assertEqual(
                     main(["run", "--config", str(EXAMPLES / "gpu-10-studio.yaml"), "--dry-run", option]), 0
                 )

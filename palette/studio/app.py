@@ -78,7 +78,7 @@ class Studio:
         self.settings = DEFAULTS.copy()
         self.revision = secrets.token_hex(12)
         self.lock = threading.RLock()
-        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="maquette")
+        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="palette")
         self.cancelled = threading.Event()
         self.status = {"state": "idle"}
         self.history = {}
@@ -379,9 +379,9 @@ class Studio:
             if job.directory.resolve() != job.directory:
                 raise ValueError("The output folder contains a link.")
             if not shutil.which(self.binary):
-                raise ValueError("sd-cli is missing. Run uv run maquette image setup in the project folder.")
+                raise ValueError("sd-cli is missing. Run uv run palette image setup in the project folder.")
             if any(not f.present(self.weights) for f in MODELS[job.model].files):
-                raise ValueError(f"Missing weights. Run uv run maquette image fetch --model {job.model}")
+                raise ValueError(f"Missing weights. Run uv run palette image fetch --model {job.model}")
             info = replay if replay is not None else {"prompt": prompt, "system": prefix}
             state = dict(
                 id=uid,

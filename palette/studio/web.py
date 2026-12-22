@@ -75,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
 
         secret = getattr(self.server, "secret", None)
         if secret:
-            cookie = SimpleCookie(self.headers.get("Cookie", "")).get("maquette")
+            cookie = SimpleCookie(self.headers.get("Cookie", "")).get("palette")
             if (
                 path == "/"
                 and self.command == "GET"
@@ -83,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
             ):
                 self.send_response(303)
                 self.send_header("Location", "/")
-                self.send_header("Set-Cookie", f"maquette={secret}; HttpOnly; SameSite=Strict; Path=/")
+                self.send_header("Set-Cookie", f"palette={secret}; HttpOnly; SameSite=Strict; Path=/")
                 self.send_header("Referrer-Policy", "no-referrer")
                 self.end_headers()
                 return
@@ -93,7 +93,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("Origin") != f"http://{host}" or "Transfer-Encoding" in self.headers:
                 return self.send(403, {"error": "Use the local interface."})
             size = int(self.headers.get("Content-Length", "0"))
-            revision = self.headers.get("X-Maquette-Revision", "")
+            revision = self.headers.get("X-Palette-Revision", "")
             mime = self.headers.get_content_type()
             if path == "/api/upload":
                 suffix = arg("ext")
@@ -213,7 +213,7 @@ def serve(*, port, sd_cli, no_open, private=False, **paths):
         server.secret = secrets.token_urlsafe(32) if private else None
         if private:
             url += "?access=" + server.secret
-        print(f"Maquette is running at {url}  •  Ctrl+C to stop", flush=True)
+        print(f"Palette is running at {url}  •  Ctrl+C to stop", flush=True)
         try:
             if not no_open:
                 threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()

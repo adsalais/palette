@@ -3,8 +3,8 @@
 # These trials vary vertex precision and compression, independently of model weights.
 # Only the 8-bit demo renders a PNG. Repack writes octrees without rendering.
 # To compare 6-bit and guided 0-bit PNGs and PLYs afterwards, run from the project directory
-# uv run --no-sync maquette mesh export output/storage-test/compact/demo/256/
-# uv run --no-sync maquette mesh export output/storage-test/occupancy/demo/256/
+# uv run --no-sync palette mesh export output/storage-test/compact/demo/256/
+# uv run --no-sync palette mesh export output/storage-test/occupancy/demo/256/
 # Write size and wall time for each output to one JSON Lines report.
 report: ../assets/storage-test/sizes.jsonl
 # Allow repeating the measurements in these dedicated test directories.

@@ -9,10 +9,10 @@ import tempfile
 import threading
 import unittest
 
-from maquette.images.backend import worker_source
-from maquette.images.engine import Engine, mark_worker
-from maquette.images.models import MODELS
-from maquette.images.workflow import Job
+from palette.images.backend import worker_source
+from palette.images.engine import Engine, mark_worker
+from palette.images.models import MODELS
+from palette.images.workflow import Job
 
 STUB = r"""
 #include <iostream>

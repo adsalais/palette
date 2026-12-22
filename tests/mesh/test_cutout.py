@@ -7,7 +7,7 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from maquette.mesh import cutout, extract, normalmap, pipeline, cli
+from palette.mesh import cutout, extract, normalmap, pipeline, cli
 
 
 class CutoutTests(unittest.TestCase):

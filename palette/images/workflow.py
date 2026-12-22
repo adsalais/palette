@@ -115,7 +115,7 @@ class Job:
 
 
 # All GPU profiles leave the repeated diffusion steps on the GPU.
-# {gpu} is MAQUETTE_DEVICE, cuda0 by default (see backend.device).
+# {gpu} is PALETTE_DEVICE, cuda0 by default (see backend.device).
 PROFILES = {
     "balanced": "diffusion={gpu},te=cpu,vae={gpu}",
     "low": "diffusion={gpu},te=cpu,vae=cpu",

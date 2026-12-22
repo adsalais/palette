@@ -30,7 +30,7 @@ preview: 512
 
 # Save 256- and 512-grid octrees from the same latent. Only the preview grid
 # gets a PNG here. To render a target and export its mesh later, for example,
-# uv run --no-sync maquette mesh export output/2.1/512/ --output output/rendered
+# uv run --no-sync palette mesh export output/2.1/512/ --output output/rendered
 resolution: [512]
 
 # Omit vertex offsets to save space. Set 6 or 8 to store positions per axis.
