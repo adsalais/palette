@@ -86,6 +86,28 @@ def plain_reference(image):
     return canvas.convert("RGB")
 
 
+def _stay_on_disk(module, saved):
+    """Make `module.to` copy the weights from their mapped file to the GPU, and drop them after.
+
+    Otherwise a network that waits for its turn fills the memory, and every move to the GPU and
+    back makes another copy. Mapped pages are only a cache that the system can take back.
+    """
+    import torch
+
+    class Mapped(type(module)):
+        # Accelerate deletes a `to` that is set on the module itself.
+        def to(self, device=None, *args, **kwargs):
+            on_gpu = torch.device(device).type == "cuda"
+            for name, weight in self.named_parameters():
+                weight.data = saved[name].to(device, torch.float16) if on_gpu else saved[name]
+            for buffer in self.buffers():
+                buffer.data = buffer.data.to(device)
+            return self
+
+    module.__class__ = Mapped
+    return module
+
+
 def _read_reference_once(unet):
     """Run the reference network once per image instead of at every step, then free its memory.
 
@@ -104,10 +126,11 @@ def _read_reference_once(unet):
             unet.to("cpu")
             reader.to("cuda")
             features = {}
+            text = unet.unet.learned_text_clip_ref.to("cuda", torch.float16)
             reader(
                 latents,
                 0,
-                encoder_hidden_states=unet.unet.learned_text_clip_ref.to("cuda").repeat(len(latents), 1, 1),
+                encoder_hidden_states=text.repeat(len(latents), 1, 1),
                 class_labels=cond["camera_info_ref"][0],
                 return_dict=False,
                 cross_attention_kwargs=dict(
@@ -138,7 +161,7 @@ def _read_reference_once(unet):
 
 
 def _multiview_unet(folder):
-    """Tencent's loader holds two FP32 copies (about 14.6 GB). Map the file and keep one in FP16."""
+    """Tencent's loader holds two FP32 copies (about 14.6 GB). Map the file and hold none."""
     import json
 
     import torch
@@ -152,16 +175,19 @@ def _multiview_unet(folder):
     saved = torch.load(
         folder / "diffusion_pytorch_model.bin", map_location="cpu", mmap=True, weights_only=True
     )
-    state = {name: tensor.to(torch.float16) for name, tensor in saved.items()}
-    unet.load_state_dict(state, strict=True, assign=True)
-    return _read_reference_once(unet.requires_grad_(False).eval())
+    unet.load_state_dict(saved, strict=True, assign=True)
+    unet = unet.requires_grad_(False).eval()
+    prefix = "unet_dual."
+    reader = {name.removeprefix(prefix): tensor for name, tensor in saved.items() if name.startswith(prefix)}
+    _stay_on_disk(unet.unet_dual, reader)
+    return _stay_on_disk(_read_reference_once(unet), saved)
 
 
 def load_painter(size):
     """Paint prepared references. Never loads the light remover too.
 
     Set `strokes` on the result to paint colors by hand, and `closeups` with `source` (the RGBA
-    picture) to paint parts again, larger.
+    picture) to paint parts again, larger. With `surface`, painted shadows are taken out.
     """
     config = _paint_config(size)
     import torch
@@ -172,10 +198,11 @@ def load_painter(size):
     from transformers import CLIPImageProcessor, CLIPTextModel, CLIPTokenizer
 
     from .closeup import blend, crop_reference, cut, stamp, starting_from
+    from .occlusion import lift_shadows, spread
     from .finish import fill_unpainted, pad
 
     class StagedPaint(Hunyuan3DPaintPipeline):
-        source, closeups, strokes = None, (), ()
+        source, closeups, strokes, surface = None, (), (), None
 
         def load_models(self):
             root = Path(self.config.multiview_ckpt_path)
@@ -205,12 +232,18 @@ def load_painter(size):
             uv = uv * [1, -1] + [0, 1]
             image = fill_unpainted(texture.cpu().numpy(), mask > 0, points, faces, uv)
             model = np.asarray(self.render.mesh_copy.vertices)
+            openness = None
+            if self.surface is not None:
+                openness = spread(self.surface.openness, self.surface.points, model, faces, uv, len(image))
+                image = lift_shadows(image, openness, model, faces, uv)
             # First as a hint for the close-ups, then again because they wash out small things.
             image = stamp(image, self.strokes, model, faces, uv)
             for closeup in self.closeups:
                 detail, seen = self.paint_closeup(image, model, faces, closeup)
                 image = blend(image, detail, seen, model, faces, uv, closeup)
             if len(self.closeups):
+                if openness is not None:
+                    image = lift_shadows(image, openness, model, faces, uv)
                 image = stamp(image, self.strokes, model, faces, uv)
             if len(self.closeups) or len(self.strokes):
                 image = pad(image, faces, uv).astype(np.float32)
@@ -414,7 +447,7 @@ def paint_settings(args, tree):
         model="paint-2.0-turbo",
         transfer_version=2,
         # Changes when the exported geometry or its shading does.
-        export_version=3,
+        export_version=4,
         view_size=VIEW_SIZE,
         remove_light=args.remove_light,
         rgb565=args.rgb565 and args.store_voxel_colors,
@@ -517,6 +550,7 @@ def paint_trees(args, paths, sources, cleaned):
             surface = clean(vertices, np.concatenate(list(tree.triangles())))
             print(f"Cleaned: {surface.dropped} loose pieces removed, {surface.split} joints separated")
             mesh = mesh_for_paint(surface, args.max_faces)
+            pipe.surface = surface
             textured = pipe(mesh=mesh, image=rgb)
             tree.rgb = bake_colors(vertices, textured) if args.store_voxel_colors else None
             tree.rgb565 = settings["rgb565"]

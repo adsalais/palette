@@ -90,6 +90,23 @@ def painted(glb):
     return points, faces.reshape(-1, 3), lambda f, w: bilinear(pixels, np.einsum("ij,ijk->ik", w, uv[f]))
 
 
+def read_colors(glb, points):
+    """The paint of a textured GLB at each of the points, 0-1."""
+    from scipy.spatial import cKDTree
+
+    from .albedo import read_paint
+    from .finish import texels
+
+    triangles, uv, pixels = read_paint(glb)
+    places, colors, size = [], [], 1024
+    faces = np.arange(len(triangles) * 3).reshape(-1, 3)
+    for (y, x), f, w in texels(uv.reshape(-1, 2), faces, size):
+        places.append(np.einsum("ij,ijk->ik", w, triangles[f]))
+        colors.append(pixels[y * len(pixels) // size, x * pixels.shape[1] // size, :3])
+    near = cKDTree(np.concatenate(places)).query(points, workers=-1)[1]
+    return np.concatenate(colors)[near].astype(np.float32) / 255
+
+
 def sheet(pictures, columns, path):
     width, height = max(p.width for p in pictures), max(p.height for p in pictures)
     result = Image.new("RGB", (width * columns, height * -(-len(pictures) // columns)), "white")

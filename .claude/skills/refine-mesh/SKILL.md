@@ -6,6 +6,8 @@ argument-hint: <which asset> [what to change]
 
 # Refine the mesh of an asset
 
+This is the first of three steps: `/refine-mesh`, `/refine-texture`, `/animate`.
+
 The user names an asset loosely ("the dwarf") and may say what to change. You sculpt it from a
 script, look at the result, publish it, and they review it in the studio. Then they tell you
 what to change and you do another pass. Run everything from the repository root.
@@ -49,7 +51,7 @@ painted in the source image is a clue to a form, not something to keep:
 - **Mesh**: whatever changes the outline or shows from the side. Nose, brows, lips, fingers, toes,
   hair locks, belt buckles, thick straps, muscles. Sculpt these.
 - **Texture**: relief too fine for that. Engravings, braid patterns, stitches, leather grain, wood
-  grain, scars. Leave them for the texture pass and list them in your report.
+  grain, scars. Leave them for `/refine-texture` and list them in your report.
 - **Color only**: tattoos, war paint, stains, painted patterns. Never sculpt these.
 
 ## 3. Sculpt
@@ -77,6 +79,15 @@ Lessons that save a pass:
 - Call `s.detail(region)` on the face, hands and feet. They get about three times their share
   of the final triangles.
 
+Clothes and armor come out fused with the body. Set each piece apart with
+`s.part(region, lift, groove, edge, metal, rough)`: it raises the piece, cuts a groove around it and
+gives it a material (metal=1, rough=0.35 for bronze; metal=0, rough=0.85 for cloth). Do this after
+the large forms, one piece at a time. `s.material` changes a small thing without moving it.
+
+- Build the region from positions first: `between` and tilted planes for belts and bracers. Then
+  narrow it with `s.like(rgb)`. Color alone also grabs skin that has the same tint.
+- Check it before using it: `s.mark(region)` shows it in cyan in `asset show`. Remove the mark after.
+
 Two calls act on the paint, not the shape:
 
 - `s.closeup(center, size)` paints a cube of half-width `size` a second time, large. Always use it
@@ -96,7 +107,7 @@ Painting needs the GPU, so the studio must not be building. It takes about two m
 
     .venv/bin/palette asset publish NAME
 
-It reduces and repaints the shape, then adds `NAME-refined` to the library. The version it
+It reduces and repaints the shape, applies `texture.py` if there is one, then adds `NAME-refined` to the library. The version it
 replaces is kept in a hidden `assets/.replaced-...` folder. Read `result.png`, and zoom in on
 the painted model with `show NAME --result --view ...`. If the paint shows a sculpting mistake
 (paint sliding off an eye, a crack), fix the script and publish again.
@@ -105,5 +116,5 @@ the painted model with `show NAME --result --view ...`. If the paint shows a scu
 
 Tell the user, briefly and honestly: the asset's name to open in **3D assets**, what you
 changed, what is still not right, and ask what they want changed. Texture-only problems are for
-a later texture pass: mention them, do not sculpt around them. Do not commit anything: assets
+`/refine-texture`: mention them, do not sculpt around them. Do not commit anything: assets
 and workspaces are not tracked by git.

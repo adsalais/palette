@@ -181,6 +181,7 @@ $("#meshMore").addEventListener("invalid", () => {$("#meshMore").open = true;}, 
 function showVersion(version) {
   $$("#assetVersions button").forEach(b => press(b, b.textContent === version.label));
   const stage = $("#assetStage");
+  $("#assetClips").hidden = true;
   if (version.file?.path.endsWith(".glb")) {
     const model = document.createElement("model-viewer");
     model.setAttribute("camera-controls", "");
@@ -189,6 +190,7 @@ function showVersion(version) {
     model.setAttribute("alt", viewing.id);
     model.src = assetUrl(viewing, version.file);
     model.addEventListener("error", () => {$("#assetStats").textContent = "This model could not be displayed. Download it instead.";});
+    model.addEventListener("load", () => showClips(model));
     stage.replaceChildren(model);
   } else {
     const image = element("img");
@@ -197,6 +199,24 @@ function showVersion(version) {
     stage.replaceChildren(image);
   }
   $("#assetStats").textContent = version.note;
+}
+// One button per clip of an animated model. The first one plays at once.
+function showClips(model) {
+  const names = model.availableAnimations;
+  if (!model.isConnected || !names.length) return;
+  const play = name => {
+    model.animationName = name;
+    model.play();
+    $$("#assetClips button").forEach(b => press(b, b.textContent === name));
+  };
+  $("#assetClips").replaceChildren(...names.map(name => {
+    const button = element("button", "", name);
+    button.type = "button";
+    button.onclick = () => play(name);
+    return button;
+  }));
+  $("#assetClips").hidden = false;
+  play(names[0]);
 }
 async function openAsset(asset) {
   try {await import("/model-viewer.min.js");} catch (reason) {return error(reason);}

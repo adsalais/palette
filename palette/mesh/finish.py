@@ -15,6 +15,8 @@ from .normalmap import NormalBaker, _orthogonal, _tangents, _unit
 from .surface import chunks
 
 NORMAL_MAP = 2048
+# Occlusion, roughness and metalness.
+ORM_MAP = 1024
 # The reduced surface can leave the octree by a few cells. Accept samples up to this distance.
 REACH = 0.03
 
@@ -118,9 +120,35 @@ def smooth_normals(positions, faces):
     return _unit(total[shared.ravel()])
 
 
-def save_painted(path, surface, positions, faces, uv, image, size=NORMAL_MAP):
-    """Write the textured GLB. `uv` has its origin at the top left, as in glTF."""
+def _slopes(height, positions, faces, uv, normals, tangents):
+    """How much a height map leans along the tangent and the bitangent, per texel."""
+    size = len(height)
+    down, right = np.gradient(height)
+    a, b, c = positions[faces].transpose(1, 0, 2).astype(np.float64)
+    ua, ub, uc = (uv[faces] * size).transpose(1, 0, 2).astype(np.float64)
+    e, f, p, q = b - a, c - a, ub - ua, uc - ua
+    det = p[:, 0] * q[:, 1] - p[:, 1] * q[:, 0]
+    det = np.where(np.abs(det) < 1e-9, 1e-9, det)[:, None]
+    along_u = (e * q[:, 1:] - f * p[:, 1:]) / det
+    along_v = (f * p[:, :1] - e * q[:, :1]) / det
+    normal, tangent = normals[faces].mean(1), tangents[faces].mean(1)
+    side = np.sign(np.einsum("ij,ij->i", along_v, np.cross(normal, tangent)))
+    steps = np.linalg.norm(along_u, axis=1), np.linalg.norm(along_v, axis=1) * np.where(side == 0, 1, side)
+
+    def lean(spot, f):
+        return np.column_stack((right[spot] / steps[0][f], down[spot] / steps[1][f])).clip(-1.2, 1.2)
+
+    return lean
+
+
+def save_painted(path, surface, positions, faces, uv, image, size=NORMAL_MAP, orm=None, height=None):
+    """Write the textured GLB. `uv` has its origin at the top left, as in glTF.
+
+    `orm` and `height` replace the maps made from the surface: see `Texture.finish`.
+    """
     from scipy.ndimage import distance_transform_edt
+
+    from .occlusion import spread
 
     positions, uv = np.asarray(positions, np.float32), np.asarray(uv, np.float32)
     faces = np.asarray(faces, np.int64)
@@ -130,6 +158,7 @@ def save_painted(path, surface, positions, faces, uv, image, size=NORMAL_MAP):
     pixels = np.empty((size, size, 3), np.uint8)
     pixels[:] = (128, 128, 255)
     empty = np.ones((size, size), bool)
+    lean = None if height is None else _slopes(height, positions, faces, uv, normals, tangents)
     for spot, f, w in texels(uv, faces, size):
         corners = faces[f]
         point = np.einsum("ij,ijk->ik", w, positions[corners])
@@ -137,7 +166,11 @@ def save_painted(path, surface, positions, faces, uv, image, size=NORMAL_MAP):
         tangent = _orthogonal(np.einsum("ij,ijk->ik", w, tangents[corners]), normal)
         fine, _ = baker._sample(point, normal, REACH)
         basis = np.stack((tangent, np.cross(normal, tangent), normal), axis=1)
-        pixels[spot] = np.rint(127.5 * (1 + np.einsum("ijk,ik->ij", basis, fine))).clip(0, 255)
+        fine = np.einsum("ijk,ik->ij", basis, fine)
+        if lean is not None:
+            fine[:, :2] -= lean(spot, f) * fine[:, 2:]
+            fine = _unit(fine)
+        pixels[spot] = np.rint(127.5 * (1 + fine)).clip(0, 255)
         empty[spot] = False
     if not empty.all():
         # Extend every chart into its margin, so filtering never mixes in the background.
@@ -148,5 +181,9 @@ def save_painted(path, surface, positions, faces, uv, image, size=NORMAL_MAP):
         picture.convert("RGB").save(stream, "PNG")
         return stream.getvalue()
 
+    if orm is None:
+        orm = spread(surface.orm(), surface.points, positions, faces, uv, ORM_MAP)
+    orm = Image.fromarray(np.rint(orm.clip(0, 1) * 255).astype(np.uint8))
     handed = np.column_stack((tangents, np.ones(len(tangents), np.float32)))
-    write_glb(path, positions, normals, handed, uv, faces, None, png(Image.fromarray(pixels)), png(image))
+    maps = png(Image.fromarray(pixels)), png(image), png(orm)
+    write_glb(path, positions, normals, handed, uv, faces, None, *maps)

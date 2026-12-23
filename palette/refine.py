@@ -1,6 +1,7 @@
-"""Commands for reshaping a finished asset from a script: find, open, sculpt, show, publish."""
+"""Commands for improving a finished asset from scripts: its shape, its texture and its motion."""
 
 import argparse
+import gc
 import json
 import re
 import runpy
@@ -11,7 +12,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ASSETS, WORK = Path("assets"), Path("refine")
-SUFFIX = "-refined"
+# What an asset keeps so that a later session can go on from it.
+WORK_FILES = "sculpt.py", "texture.py", "rig.py", "origin.svo.npz", "painted.npz", "painted.png"
+SUFFIX, MOVING = "-refined", "-animated"
 TEMPLATE = '''"""Edits for {name}. They always start from the clean surface, so this file is the whole recipe."""
 
 import numpy as np
@@ -22,6 +25,22 @@ def sculpt(s):
     pass
 '''
 
+RIG_TEMPLATE = '''"""Skeleton and clips for {name}."""
+
+
+def rig(r):
+    # r is a palette.mesh.animate.Rig. Read the places of the joints off the rulers of
+    # `palette asset show`. Limbs are those at +X, the other side is mirrored.
+    r.biped(
+        hips=(0, -0.05), spine=(0, 0.12), chest=(0, 0.3), neck=(0, 0.55), top=(0, 0.95),
+        shoulder=(0.2, 0.48), elbow=(0.47, 0.48), wrist=(0.75, 0.48), hand=(0.92, 0.48),
+        hip=(0.12, -0.1), knee=(0.13, -0.5), ankle=(0.13, -0.88), toe=(0.15, -0.95, 0.15),
+    )
+    r.arms(down=65, bend=15)
+    r.clip("idle", "idle_breathe(amp=1.0)", duration=3)
+    r.clip("walk", "walk_cycle(speed=0.8, stride=0.6)")
+'''
+
 
 def _assets():
     from .studio.batches import Batches
@@ -29,8 +48,12 @@ def _assets():
     return Batches(ASSETS.resolve())
 
 
+def _original(name):
+    return name.removesuffix(MOVING).removesuffix(SUFFIX)
+
+
 def _workspace(name):
-    folder = WORK / name.removesuffix(SUFFIX)
+    folder = WORK / _original(name)
     if not (folder / "base.npz").is_file():
         raise ValueError(f"{name} is not open. Run: palette asset open {name}")
     return folder
@@ -55,10 +78,11 @@ def open_asset(args):
 
     from .mesh.clean import clean
     from .mesh.surface import Surface
+    from .mesh.views import read_colors
 
     asset = _assets().describe(args.name)
     source = ASSETS / args.name
-    folder = WORK / args.name.removesuffix(SUFFIX)
+    folder = WORK / _original(args.name)
     earlier = source / "work"
     octree = earlier / "origin.svo.npz"
     if not octree.is_file():
@@ -75,7 +99,9 @@ def open_asset(args):
         if script.is_file():
             script.replace(folder / f"sculpt-{datetime.now():%Y%m%d-%H%M%S}.py")
         if (earlier / "sculpt.py").is_file() and not args.fresh:
-            shutil.copyfile(earlier / "sculpt.py", script)
+            for file in WORK_FILES:
+                if (earlier / file).is_file():
+                    shutil.copyfile(earlier / file, folder / file)
         else:
             script.write_text(TEMPLATE.format(name=args.name), encoding="utf-8")
     if octree.resolve() != (folder / "origin.svo.npz").resolve():
@@ -83,7 +109,11 @@ def open_asset(args):
     shutil.copyfile(source / asset["image"]["path"], folder / "source.png")
     tree = Surface.load(folder / "origin.svo.npz")
     surface = clean(tree.vertices(), np.concatenate(list(tree.triangles())))
-    np.savez(folder / "base.npz", points=surface.points, faces=surface.faces)
+    # Brushes select by the colors of the unedited asset.
+    original = ASSETS / _original(args.name)
+    painted = (original if original.is_dir() else source).glob("*.glb")
+    paint = read_colors(next(painted), surface.points)
+    np.savez(folder / "base.npz", points=surface.points, faces=surface.faces, paint=paint)
     print(f"Clean surface: {len(surface.points):,} points, {surface.dropped} loose pieces removed")
     (folder / "asset.json").write_text(json.dumps({"name": args.name}), encoding="utf-8")
     sculpt(argparse.Namespace(name=args.name))
@@ -98,7 +128,7 @@ def sculpt(args):
 
     folder = _workspace(args.name)
     with np.load(folder / "base.npz") as base:
-        s = Sculpt(base["points"], base["faces"])
+        s = Sculpt(base["points"], base["faces"], base["paint"] if "paint" in base else None)
     start = len(s.points)
     runpy.run_path(str(folder / "sculpt.py"))["sculpt"](s)
     if not np.isfinite(s.points).all() or len(s.points) != len(s.density):
@@ -108,6 +138,9 @@ def sculpt(args):
         points=s.points,
         faces=s.faces,
         density=s.density,
+        metal=s.metal,
+        rough=s.rough,
+        marked=s.marked,
         closeups=np.reshape(s.closeups, (-1, 4)),
         strokes=np.reshape(s.strokes, (-1, 10)),
     )
@@ -143,6 +176,13 @@ def show(args):
     else:
         with np.load(folder / ("base.npz" if args.base else "shape.npz")) as data:
             points, faces, colors = data["points"], data["faces"], None
+            marked = data["marked"] if "marked" in data else np.zeros(1)
+        if marked.any():
+            cyan = np.array([0, 190, 220]) - 190
+
+            def colors(f, w):
+                return 190 + (marked[faces[f]] * w).sum(1)[:, None] * cyan
+
     pictures = [shade(points, faces, v, args.size, colors) for v in views]
     if not args.view:
         with Image.open(folder / "source.png") as image:
@@ -170,47 +210,197 @@ def reduce(surface, density, count):
     return trimesh.Trimesh(mesh.vertex_matrix(), mesh.face_matrix(), process=False)
 
 
+def _surface(folder):
+    import numpy as np
+
+    from .mesh.clean import Clean, vertex_normals
+
+    with np.load(folder / "shape.npz") as data:
+        shape = dict(data)
+    materials = {key: shape[key] for key in ("metal", "rough") if key in shape}
+    points, faces = shape["points"], shape["faces"]
+    return Clean(points, vertex_normals(points, faces), faces, **materials), shape
+
+
+def _origin(folder):
+    return json.loads((folder / "asset.json").read_text(encoding="utf-8"))["name"]
+
+
 def publish(args):
     import numpy as np
     import torch
     from PIL import Image
 
-    from .images.images import digest, read_record, save_record
-    from .mesh.clean import Clean, vertex_normals
-    from .mesh.paint import export_painted, load_painter, mesh_for_paint, plain_reference
-    from .mesh.preview import render_textured
-    from .studio.batches import TEXTURE_SIZE, filenames
+    from .images.images import read_record
+    from .mesh.paint import load_painter, mesh_for_paint, plain_reference
+    from .studio.batches import TEXTURE_SIZE
 
     folder = _workspace(args.name)
     if not torch.cuda.is_available() or torch.cuda.mem_get_info()[0] < 3.6 * 2**30:
         raise ValueError("Painting needs 3.6 GB of free GPU memory. Is the studio building something?")
-    origin = json.loads((folder / "asset.json").read_text(encoding="utf-8"))["name"]
-    options = read_record(ASSETS / origin / "asset.json")["options"]
-    with np.load(folder / "shape.npz") as data:
-        points, faces, density = data["points"], data["faces"], data["density"]
-        closeups, strokes = (data[key] if key in data else () for key in ("closeups", "strokes"))
-    surface = Clean(points, vertex_normals(points, faces), faces, 0, 0)
-    faces_wanted = args.max_faces or options["max_faces"]
+    surface, shape = _surface(folder)
+    faces_wanted = args.max_faces or read_record(ASSETS / _origin(folder) / "asset.json")["options"]["max_faces"]
+    density = shape["density"]
     mesh = reduce(surface, density, faces_wanted) if density.any() else mesh_for_paint(surface, faces_wanted)
     with Image.open(folder / "source.png") as image:
         source = image.convert("RGBA")
-    reference = plain_reference(source)
     print("Painting", flush=True)
     painter = load_painter(TEXTURE_SIZE)
-    painter.source, painter.closeups, painter.strokes = source, closeups, strokes
-    textured = painter(mesh=mesh, image=reference)
-    export_painted(folder / "result.glb", surface, textured)
+    painter.source, painter.surface = source, surface
+    painter.closeups, painter.strokes = shape.get("closeups", ()), shape.get("strokes", ())
+    with torch.no_grad():
+        painted = painter(mesh=mesh, image=plain_reference(source))
+    painted.visual.material.image.convert("RGB").save(folder / "painted.png")
+    # trimesh keeps the UV origin at the bottom left.
+    uv = np.asarray(painted.visual.uv) * [1, -1] + [0, 1]
+    positions = np.asarray(painted.vertices, np.float32)
+    np.savez(folder / "painted.npz", positions=positions, faces=painted.faces, uv=uv.astype(np.float32))
+    # Give the painter's memory back before the maps are baked.
+    del painter, painted, mesh, surface, shape
+    gc.collect()
+    torch.cuda.empty_cache()
+    texture(args)
 
-    root, name = ASSETS.resolve(), origin.removesuffix(SUFFIX) + SUFFIX
+
+def texture(args):
+    import numpy as np
+    from PIL import Image
+
+    from .mesh.finish import ORM_MAP, save_painted
+    from .mesh.occlusion import spread
+    from .mesh.texture import Texture
+
+    folder = _workspace(args.name)
+    if not (folder / "painted.npz").is_file():
+        raise ValueError(f"{args.name} has not been painted yet. Run: palette asset publish {args.name}")
+    surface, _ = _surface(folder)
+    with np.load(folder / "painted.npz") as data:
+        mesh = data["positions"], np.asarray(data["faces"], np.int64), data["uv"]
+    with Image.open(folder / "painted.png") as image:
+        pixels = np.asarray(image.convert("RGB"), np.float32) / 255
+    orm = spread(surface.orm(), surface.points, *mesh, len(pixels))
+    script, height = folder / "texture.py", None
+    if script.is_file():
+        t = Texture(pixels, *mesh, orm)
+        runpy.run_path(str(script))["texture"](t)
+        pixels, orm, height = t.finish()
+        if not np.isfinite(pixels).all() or not np.isfinite(orm).all():
+            raise ValueError("The texture script produced values that are not finite")
+    step = max(len(orm) // ORM_MAP, 1)
+    orm = orm[: len(orm) // step * step].reshape(ORM_MAP, step, ORM_MAP, step, 3).mean((1, 3))
+    image = Image.fromarray(np.rint(pixels * 255).astype(np.uint8))
+    save_painted(folder / "result.glb", surface, *mesh, image, orm=orm, height=height)
+    if not args.draft:
+        _add_to_library(folder, _origin(folder), folder / "result.glb", SUFFIX)
+    show(argparse.Namespace(name=args.name, view=[], result=True, base=False, size=700, columns=2))
+
+
+def animate(args):
+    import numpy as np
+    from PIL import Image
+
+    from .mesh.animate import Rig, posed
+    from .mesh.animate import animate as build
+    from .mesh.glb import Glb
+    from .mesh.views import read_colors, shade, sheet
+    from .tools import ready
+
+    folder = _workspace(args.name)
+    if not ready("bonedry"):
+        raise ValueError("BoneDry is not built. Run ./install.sh")
+    script = folder / "rig.py"
+    if not script.is_file():
+        script.write_text(RIG_TEMPLATE.format(name=args.name), encoding="utf-8")
+        print(f"Wrote an example to {script}. Set its joints, then run this again.")
+        return
+    model = folder / "result.glb"
+    if not model.is_file():
+        model = ASSETS / _origin(folder) / _assets().describe(_origin(folder))["textured"]["path"]
+    glb = Glb.read(model)
+    at = glb.doc["meshes"][0]["primitives"][0]["attributes"]
+    points = glb.array(at["POSITION"])
+    r = Rig(points, glb.array(at["NORMAL"]), read_colors(model, points))
+    runpy.run_path(str(script))["rig"](r)
+    out = folder / "animated.glb"
+    build(r, model, out, folder)
+    # The bones on the resting model, to check where the joints are.
+    faces = glb.array(glb.doc["meshes"][0]["primitives"][0]["indices"]).reshape(-1, 3)
+    pictures = [shade(points, faces, parse_view(v), 900) for v in ("front", "left")]
+    draw_bones(pictures[0], r.bones, lambda p: (p[0], p[1]))
+    draw_bones(pictures[1], r.bones, lambda p: (-p[2], p[1]))
+    sheet(pictures, 2, folder / "rig.png")
+    print(f"Wrote {folder / 'rig.png'}")
+    moving = Glb.read(out)
+    for clip in r.clips:
+        low = [posed(moving, clip["name"], t)[:, 1].min() for t in np.linspace(0, 1, 9)]
+        print(f"{clip['name']}: lowest point between {min(low):.3f} and {max(low):.3f}, 0 is the ground")
+    if not args.draft:
+        with Image.open(folder / "source.png") as image:
+            image.verify()
+        _add_to_library(folder, _origin(folder), out, MOVING)
+
+
+def draw_bones(picture, bones, flat, span=2.1):
+    from PIL import ImageDraw
+
+    size, draw = picture.width, ImageDraw.Draw(picture)
+    for _, head, tail, _ in bones.values():
+        a, b = ((size / 2 + x * size / span, size / 2 - y * size / span) for x, y in (flat(head), flat(tail)))
+        draw.line((*a, *b), fill="cyan", width=3)
+        draw.ellipse((a[0] - 5, a[1] - 5, a[0] + 5, a[1] + 5), fill="red")
+
+
+def frames(args):
+    import numpy as np
+
+    from .mesh.albedo import read_paint
+    from .mesh.animate import posed
+    from .mesh.glb import Glb
+    from .mesh.preview import bilinear
+    from .mesh.views import shade, sheet
+
+    folder = _workspace(args.name)
+    path = folder / "animated.glb"
+    if not path.is_file():
+        raise ValueError(f"Nothing animated yet. Run: palette asset animate {args.name}")
+    glb = Glb.read(path)
+    primitive = glb.doc["meshes"][0]["primitives"][0]
+    _, uv, pixels = read_paint(path)
+    # Join the copies along texture seams, for smooth shading.
+    _, first, same = np.unique(
+        glb.array(primitive["attributes"]["POSITION"]), axis=0, return_index=True, return_inverse=True
+    )
+    faces = same.ravel()[glb.array(primitive["indices"]).reshape(-1, 3)]
+    view = parse_view(args.view) if args.view else (30, 0, (0, 1, 0), 2.3)
+
+    def colors(f, w):
+        return bilinear(pixels, np.einsum("ij,ijk->ik", w, uv[f]))
+
+    pictures = [
+        shade(posed(glb, args.clip, t)[first], faces, view, args.size, colors) for t in np.linspace(0, 1, args.count)
+    ]
+    out = folder / f"frames-{args.clip}.png"
+    sheet(pictures, args.columns, out)
+    print(f"Wrote {out}")
+
+
+def _add_to_library(folder, origin, glb, suffix):
+    from .images.images import digest, read_record, save_record
+    from .mesh.preview import render_textured
+    from .studio.batches import filenames
+
+    options = read_record(ASSETS / origin / "asset.json")["options"]
+    root, name = ASSETS.resolve(), _original(origin) + suffix
     names, staged = filenames(name), root / ".work" / f"{name}-{secrets.token_hex(3)}"
     (staged / "work").mkdir(parents=True)
-    shutil.copyfile(folder / "result.glb", staged / names["textured"])
+    shutil.copyfile(glb, staged / names["textured"])
     shutil.copyfile(folder / "source.png", staged / names["image"])
     render_textured(staged / names["textured"], staged / names["preview"])
-    for file in ("sculpt.py", "origin.svo.npz"):
-        shutil.copyfile(folder / file, staged / "work" / file)
+    for file in WORK_FILES:
+        if (folder / file).is_file():
+            shutil.copyfile(folder / file, staged / "work" / file)
     dest = root / name
-    tags = read_record(dest / "asset.json").get("tags", []) if dest.is_dir() else ["refined"]
+    tags = read_record(dest / "asset.json").get("tags", []) if dest.is_dir() else [suffix[1:]]
     save_record(
         staged / "asset.json",
         {
@@ -228,8 +418,7 @@ def publish(args):
         dest.replace(aside)
         print(f"The previous version is in {aside}")
     staged.replace(dest)
-    show(argparse.Namespace(name=args.name, view=[], result=True, base=False, size=700, columns=2))
-    print(f"Published {name} with {len(mesh.faces):,} triangles")
+    print(f"Published {name}")
 
 
 def main(argv):
@@ -253,10 +442,26 @@ def main(argv):
     q.add_argument("--size", type=int, default=700)
     q.add_argument("--columns", type=int, default=3)
     q.set_defaults(run=show)
+    q = actions.add_parser("texture", help="apply texture.py to the painted model and publish it, without the GPU")
+    q.add_argument("name")
+    q.add_argument("--draft", action="store_true", help="only write result.glb in the workspace")
+    q.set_defaults(run=texture)
     q = actions.add_parser("publish", help=f"reduce, paint and add the result to the library as NAME{SUFFIX}")
     q.add_argument("name")
     q.add_argument("--max-faces", type=int, help="triangle target (default: the asset's own)")
-    q.set_defaults(run=publish)
+    q.set_defaults(run=publish, draft=False)
+    q = actions.add_parser("animate", help=f"apply rig.py and add the moving model to the library as NAME{MOVING}")
+    q.add_argument("name")
+    q.add_argument("--draft", action="store_true", help="only write animated.glb in the workspace")
+    q.set_defaults(run=animate)
+    q = actions.add_parser("frames", help="draw frames of a clip of animated.glb")
+    q.add_argument("name")
+    q.add_argument("clip")
+    q.add_argument("--view", help="as in show, but the ground is at y=0")
+    q.add_argument("--count", type=int, default=8)
+    q.add_argument("--size", type=int, default=450)
+    q.add_argument("--columns", type=int, default=4)
+    q.set_defaults(run=frames)
     # A view can start with a minus sign, which argparse would take for an option.
     argv = re.sub(r"--view\0(?=-)", "--view=", "\0".join(argv)).split("\0") if argv else argv
     args = p.parse_args(argv)

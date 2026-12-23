@@ -309,6 +309,9 @@ header .memory label {white-space:nowrap}
 #assetDialog {width:min(920px,95vw)}
 #assetRename {margin-right:auto}
 #assetVersions {flex-wrap:wrap; margin-top:14px}
+#assetClips {flex-wrap:wrap; margin-top:12px}
+#assetClips[hidden] {display:none}
+#assetClips button {flex:0 1 auto; padding:0 14px}
 #assetVersions button {flex:0 1 auto; padding:0 14px}
 #assetStage {height:min(56dvh,620px); margin-top:12px; border-radius:12px; background:linear-gradient(#e3e8ee,#c9d0d8); overflow:hidden}
 #assetStage model-viewer {width:100%; height:100%}

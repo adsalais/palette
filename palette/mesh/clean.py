@@ -4,7 +4,8 @@ Everything here keeps the shape. Judgment calls, such as closing a hole or openi
 eye, are left to whoever edits the asset afterwards.
 """
 
-from typing import NamedTuple
+from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 
@@ -107,12 +108,27 @@ def smooth(points, faces, rounds=12):
     return points
 
 
-class Clean(NamedTuple):
+@dataclass
+class Clean:
     points: np.ndarray
     normals: np.ndarray
     faces: np.ndarray
-    dropped: int  # loose pieces removed
-    split: int  # vertices added to separate parts that only touched
+    dropped: int = 0  # loose pieces removed
+    split: int = 0  # vertices added to separate parts that only touched
+    metal: np.ndarray | float = 0.0
+    rough: np.ndarray | float = 0.8
+
+    @cached_property
+    def openness(self):
+        from .occlusion import occlusion
+
+        return occlusion(self.points, self.normals)
+
+    def orm(self):
+        """Occlusion, roughness and metalness of every point."""
+        count = len(self.points)
+        rough, metal = (np.broadcast_to(v, count) for v in (self.rough, self.metal))
+        return np.column_stack((self.openness, rough, metal))
 
 
 def clean(points, faces):

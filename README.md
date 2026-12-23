@@ -130,6 +130,18 @@ uv run --no-sync palette image run -p "One clay jug on white"
 uv run --no-sync palette mesh run inputs/lamp.png --mesh
 ```
 
+### Improve an asset with Claude Code
+
+Generated assets are rough. Open [Claude Code](https://claude.com/claude-code) in this folder and name one:
+
+```
+/refine-mesh the dwarf       reshape it, set clothes and armor apart, repaint it
+/refine-texture the dwarf    clean the paint, add fine relief and materials
+/animate the dwarf           add a skeleton and clips: idle, walk, run, attack
+```
+
+Each one makes a first pass and adds a new asset, `…-refined` or `…-animated`. Look at it in **3D assets**, say what to change, and it makes another. The original stays as it was. The steps are scripts in `refine/`, run by `palette asset`.
+
 The bundled [Sculta](https://github.com/wrong-nebula/sculta) and [BoneDry](https://github.com/wrong-nebula/bonedry) run with `palette tool`:
 
 ```bash

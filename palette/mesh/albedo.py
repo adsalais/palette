@@ -54,7 +54,9 @@ def _read_paint(raw):
     binary = memoryview(raw)[28 + size :]
     if kind != b"BIN\0" or length != len(binary):
         raise ValueError("Expected an embedded GLB binary buffer")
-    for node in doc["nodes"]:
+    # The bones of an animated model may be anywhere.
+    bones = {i for skin in doc.get("skins", ()) for i in (*skin["joints"], skin.get("skeleton"))}
+    for node in (node for i, node in enumerate(doc["nodes"]) if i not in bones):
         if any(key in node for key in ("translation", "rotation", "scale")) or (
             "matrix" in node and not np.allclose(np.array(node["matrix"]).reshape(4, 4), np.eye(4))
         ):

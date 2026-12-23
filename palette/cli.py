@@ -10,7 +10,7 @@ USAGE = """usage: palette {setup,web,image,mesh,asset,tool} ...
   web     open the studio: create or import images, star them, build 3D assets
   image   generate or edit reference images (setup, fetch, probe, run, edit, ...)
   mesh    build octrees and meshes from images (setup, run, paint, lod, demo, ...)
-  asset   reshape a finished asset from a script (find, open, sculpt, show, publish)
+  asset   improve a finished asset from scripts (find, open, sculpt, publish, texture, animate, ...)
   tool    run a bundled tool that refines or animates assets (sculta, bonedry)
 
 Add --help after a command for its options."""
