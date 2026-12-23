@@ -57,11 +57,11 @@ def shade(points, faces, view, size=600, colors=None):
     else:
         image[hit] = colors(f, w) * (0.55 + 0.5 * key + 0.1 * rim)[:, None]
     picture = Image.fromarray(image.clip(0, 255).astype(np.uint8))
-    _rulers(picture, view)
+    rulers(picture, view)
     return picture
 
 
-def _rulers(picture, view):
+def rulers(picture, view):
     """Write the model coordinates along the borders, so a spot can be read off the picture."""
     yaw, pitch, center, span = view
     size, draw = picture.width, ImageDraw.Draw(picture)

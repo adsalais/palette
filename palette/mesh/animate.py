@@ -11,11 +11,15 @@ from pathlib import Path
 import numpy as np
 
 from .glb import Glb
-from .sculpt import Regions, ramp
 
 FPS = 30
 # BoneDry has Z up and its subjects face +X. In its GLB files that is Y up, facing +X.
 TO_MODEL = np.array([[0, 0, -1, 0], [0, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, 1]], float)
+
+
+def ramp(low, high, value):
+    t = np.clip((value - low) / max(high - low, 1e-9), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
 def shift(offset):
@@ -32,14 +36,54 @@ def turn_about(center, axis, degrees):
     return shift(center) @ turn @ shift(-np.asarray(center))
 
 
-class Rig(Regions):
-    """What `rig(r)` in a workspace's rig.py fills in. The regions work as in sculpt.py."""
+class Rig:
+    """What `rig(r)` in a workspace's rig.py fills in.
+
+    A region is one weight from 0 to 1 per point: combine them with *, 1 - r and np.maximum.
+    """
 
     def __init__(self, points, normals, paint):
         self.points, self.normals, self.paint = points, normals, paint
         # name: parent, head, tail, tag
         self.bones, self.clips, self.held = {}, [], []
         self.lowered, self.body = (0.0, 0.0), np.zeros(len(points))
+
+    def ball(self, center, radii, soft=0.3):
+        """1 inside an ellipsoid, fading to 0 at its border. `soft` is the share that fades."""
+        q = (self.points - np.asarray(center, float)) / (np.ones(3) * radii)
+        return 1 - ramp(1 - soft, 1, np.linalg.norm(q, axis=1))
+
+    def between(self, axis, low, high, fade=0.03):
+        """1 between two heights along "x", "y" or "z"."""
+        value = self.points[:, "xyz".index(axis)]
+        return ramp(low - fade, low, value) * (1 - ramp(high, high + fade, value))
+
+    def facing(self, direction, limit=0.2):
+        """1 where the surface looks toward `direction`, to keep a brush off the back side."""
+        d = np.asarray(direction, float)
+        return ramp(limit - 0.2, limit + 0.2, self.normals @ (d / np.linalg.norm(d)))
+
+    def front(self, x, y, reach=0.008):
+        """The frontmost surface point at (x, y)."""
+        away = np.maximum(np.abs(self.points[:, 0] - x), np.abs(self.points[:, 1] - y))
+        # Coarse meshes have no point that close. Look a little further before giving up.
+        near = away < max(reach, away.min() * 1.5)
+        if away.min() > 5 * reach:
+            raise ValueError(f"No surface at x={x}, y={y}")
+        return np.array([x, y, self.points[near, 2].max()])
+
+    def like(self, rgb, tolerance=0.12):
+        """1 where the original paint has this color (0-255), in light or in shadow.
+
+        Multiply it by a `ball` or `between`: the same color may appear elsewhere.
+        """
+        wanted, paint = np.asarray(rgb, float) / 255, self.paint
+        tint = paint / (paint.sum(1, keepdims=True) + 0.05) - wanted / (wanted.sum() + 0.05)
+        light = np.abs(paint.max(1) - wanted.max())
+        return 1 - ramp(tolerance * 0.7, tolerance * 1.3, np.hypot(np.linalg.norm(tint, axis=1), light * 0.2))
+
+    def _smooth_paint(self):
+        return self.paint
 
     def center(self, x, y, reach=0.05):
         """The point halfway between the front and the back of the body at (x, y)."""

@@ -50,6 +50,11 @@ class Glb:
         save(path, self.doc, self.binary)
 
 
+def linear(c):
+    """glTF vertex colors are linear, while saved samples are sRGB."""
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
 def write_glb(path, positions, normals, tangents, uv, faces, rgb, normal_png, albedo_png=None, orm_png=None):
     views, accessors = [], []
     binary = bytearray()
@@ -82,11 +87,7 @@ def write_glb(path, positions, normals, tangents, uv, faces, rgb, normal_png, al
         TEXCOORD_0=attribute(uv, "VEC2"),
     )
     if rgb is not None and albedo_png is None:
-        # glTF vertex colors are linear, while the saved samples are sRGB.
-        c = rgb.astype(np.float32) / 255
-        attrs["COLOR_0"] = attribute(
-            np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4), "VEC3"
-        )
+        attrs["COLOR_0"] = attribute(linear(rgb.astype(np.float32) / 255), "VEC3")
     index_type = 5123 if len(positions) <= 65535 else 5125
     primitive = dict(attributes=attrs, indices=attribute(faces.ravel(), "SCALAR", index_type), material=0)
     image = view(normal_png)

@@ -100,16 +100,6 @@ def fill_unpainted(image, painted, points, faces, uv):
     return result
 
 
-def pad(image, faces, uv):
-    """Repeat the colors at the edge of each chart around it, so that no seam shows."""
-    from scipy.ndimage import distance_transform_edt
-
-    used = np.zeros(image.shape[:2], bool)
-    for at, _, _ in texels(uv, faces, len(image)):
-        used[at] = True
-    return image[tuple(distance_transform_edt(~used, return_distances=False, return_indices=True))]
-
-
 def smooth_normals(positions, faces):
     """Area-weighted normals, shared by the vertices that a UV seam splits."""
     _, shared = np.unique(positions, axis=0, return_inverse=True)
@@ -120,32 +110,14 @@ def smooth_normals(positions, faces):
     return _unit(total[shared.ravel()])
 
 
-def _slopes(height, positions, faces, uv, normals, tangents):
-    """How much a height map leans along the tangent and the bitangent, per texel."""
-    size = len(height)
-    down, right = np.gradient(height)
-    a, b, c = positions[faces].transpose(1, 0, 2).astype(np.float64)
-    ua, ub, uc = (uv[faces] * size).transpose(1, 0, 2).astype(np.float64)
-    e, f, p, q = b - a, c - a, ub - ua, uc - ua
-    det = p[:, 0] * q[:, 1] - p[:, 1] * q[:, 0]
-    det = np.where(np.abs(det) < 1e-9, 1e-9, det)[:, None]
-    along_u = (e * q[:, 1:] - f * p[:, 1:]) / det
-    along_v = (f * p[:, :1] - e * q[:, :1]) / det
-    normal, tangent = normals[faces].mean(1), tangents[faces].mean(1)
-    side = np.sign(np.einsum("ij,ij->i", along_v, np.cross(normal, tangent)))
-    steps = np.linalg.norm(along_u, axis=1), np.linalg.norm(along_v, axis=1) * np.where(side == 0, 1, side)
-
-    def lean(spot, f):
-        return np.column_stack((right[spot] / steps[0][f], down[spot] / steps[1][f])).clip(-1.2, 1.2)
-
-    return lean
+def png(picture):
+    stream = BytesIO()
+    picture.convert("RGB").save(stream, "PNG", compress_level=3)
+    return stream.getvalue()
 
 
-def save_painted(path, surface, positions, faces, uv, image, size=NORMAL_MAP, orm=None, height=None):
-    """Write the textured GLB. `uv` has its origin at the top left, as in glTF.
-
-    `orm` and `height` replace the maps made from the surface: see `Texture.finish`.
-    """
+def save_painted(path, surface, positions, faces, uv, image, size=NORMAL_MAP):
+    """Write the textured GLB. `uv` has its origin at the top left, as in glTF."""
     from scipy.ndimage import distance_transform_edt
 
     from .occlusion import spread
@@ -158,7 +130,6 @@ def save_painted(path, surface, positions, faces, uv, image, size=NORMAL_MAP, or
     pixels = np.empty((size, size, 3), np.uint8)
     pixels[:] = (128, 128, 255)
     empty = np.ones((size, size), bool)
-    lean = None if height is None else _slopes(height, positions, faces, uv, normals, tangents)
     for spot, f, w in texels(uv, faces, size):
         corners = faces[f]
         point = np.einsum("ij,ijk->ik", w, positions[corners])
@@ -167,22 +138,13 @@ def save_painted(path, surface, positions, faces, uv, image, size=NORMAL_MAP, or
         fine, _ = baker._sample(point, normal, REACH)
         basis = np.stack((tangent, np.cross(normal, tangent), normal), axis=1)
         fine = np.einsum("ijk,ik->ij", basis, fine)
-        if lean is not None:
-            fine[:, :2] -= lean(spot, f) * fine[:, 2:]
-            fine = _unit(fine)
         pixels[spot] = np.rint(127.5 * (1 + fine)).clip(0, 255)
         empty[spot] = False
     if not empty.all():
         # Extend every chart into its margin, so filtering never mixes in the background.
         pixels = pixels[tuple(distance_transform_edt(empty, return_distances=False, return_indices=True))]
 
-    def png(picture):
-        stream = BytesIO()
-        picture.convert("RGB").save(stream, "PNG")
-        return stream.getvalue()
-
-    if orm is None:
-        orm = spread(surface.orm(), surface.points, positions, faces, uv, ORM_MAP)
+    orm = spread(surface.orm(), surface.points, positions, faces, uv, ORM_MAP)
     orm = Image.fromarray(np.rint(orm.clip(0, 1) * 255).astype(np.uint8))
     handed = np.column_stack((tangents, np.ones(len(tangents), np.float32)))
     maps = png(Image.fromarray(pixels)), png(image), png(orm)

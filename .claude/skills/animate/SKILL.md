@@ -6,8 +6,7 @@ argument-hint: <which asset> [which motions]
 
 # Animate an asset
 
-This is the last of three steps: `/refine-mesh`, `/refine-texture`, `/animate`. You place the
-joints, BoneDry binds the skin and makes the motion, and the user reviews the clips in the studio.
+This comes after `/sculpt`. You place the joints, BoneDry binds the skin and makes the motion, and the user reviews the clips in the studio.
 The result is a separate asset named `NAME-animated`. Run everything from the repository root. No
 GPU is needed.
 
@@ -17,8 +16,13 @@ GPU is needed.
     .venv/bin/palette asset open NAME
 
 One match: use it. Several: ask which one, unless they are versions of the same asset. Then take
-the most finished: `-animated` to change its clips, otherwise `-voxel`, then `-refined`. The command animates the workspace's
-`voxel-result.glb` when there is one. A character must stand in a
+the most finished: `-animated` to change its clips, otherwise `-voxel`.
+
+The clips go on the light model of the sculpture. Make it when it is missing or older than the recipe:
+
+    .venv/bin/palette asset bake NAME --draft --levels 1
+
+A character must stand in a
 T-pose or an A-pose with its legs apart. If its arms touch its body, say that it will not bend well.
 
 ## 2. Place the joints

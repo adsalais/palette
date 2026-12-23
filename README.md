@@ -24,7 +24,7 @@ If `nvcc --version` shows a release older than 12.4, install `g++-12` instead of
 
 `nvcc` and `g++` are only needed for textures. Skip them with `./install.sh --no-texture`.
 
-[Rust](https://rustup.rs) 1.82 or later builds the tools that refine and animate assets. Skip them with `--no-refine`.
+[Rust](https://rustup.rs) 1.85 or later builds the tools that sculpt and animate assets. Skip them with `--no-refine`.
 
 ## Install
 
@@ -53,7 +53,7 @@ Only the rasterizer, Sculta and BoneDry have to be compiled.
 | Option | Effect |
 |---|---|
 | `--no-texture` | No texture models, no compiler. Assets are octrees, with an optional PLY mesh |
-| `--no-refine` | No Sculta and BoneDry, no Rust |
+| `--no-refine` | No voxel tools and BoneDry, no Rust |
 | `--image-model klein-q5` | Larger image model instead of Q4 |
 | `--shape-model 2.1` or `mini` | Another Hunyuan3D shape model |
 | `--quant fp8` | Higher precision shape model, more memory |
@@ -135,17 +135,17 @@ uv run --no-sync palette mesh run inputs/lamp.png --mesh
 Generated assets are rough. Open [Claude Code](https://claude.com/claude-code) in this folder and name one:
 
 ```
-/refine-mesh the dwarf       reshape it, set clothes and armor apart, repaint it
-/refine-texture the dwarf    clean the paint, add fine relief and materials
-/animate the dwarf           add a skeleton and clips: idle, walk, run, attack
+/sculpt the dwarf     reshape and repaint it in voxels, down to hair, rivets and engravings
+/animate the dwarf    add a skeleton and clips: idle, walk, run, attack
 ```
 
-Each one makes a first pass and adds a new asset, `…-refined` or `…-animated`. Look at it in **3D assets**, say what to change, and it makes another. The original stays as it was. The steps are scripts in `refine/`, run by `palette asset`.
+Each one makes a first pass and adds a new asset, `…-voxel` or `…-animated`. Look at it in **3D assets**, say what to change, and it makes another. The original stays as it was. The steps are scripts in `refine/`, run by `palette asset`.
 
-The bundled [Sculta](https://github.com/wrong-nebula/sculta) and [BoneDry](https://github.com/wrong-nebula/bonedry) run with `palette tool`:
+Sculpting needs only the generated octree. If the asset has no texture, it starts from the colors of its picture. `…-voxel` keeps every triangle, for a quick look. `palette asset bake` makes light models from it, `…-game` with 100,000 triangles and `…-lod1` to `…-lod6` with 25,000 down to 100. Their textures are read from the voxels again, so what a mesh has lost still shows in its normal and occlusion maps.
+
+The bundled [BoneDry](https://github.com/wrong-nebula/bonedry) runs with `palette tool`:
 
 ```bash
-uv run --no-sync palette tool sculta spec
 uv run --no-sync palette tool bonedry spec
 ```
 
@@ -163,7 +163,8 @@ uv run --no-sync palette mesh examples --output examples-mesh
 | `palette/studio/` | Web server, job queue, 3D builds and the page itself (`static/`) |
 | `palette/images/` | Image generation, library, tags and stars |
 | `palette/mesh/` | Shapes, octrees, painting. Runs as separate processes to free memory between stages |
-| `palette/setup.py`, `palette/tools.py`, `scripts/` | Installer, Sculta and BoneDry |
+| `native/` | The voxel tools in Rust: sculpting, pictures, meshes and textures from an octree |
+| `palette/setup.py`, `palette/tools.py`, `scripts/` | Installer |
 
 The tests need no GPU and no weights:
 
@@ -174,6 +175,6 @@ The tests need no GPU and no weights:
 
 ## License
 
-Sculta is GPL-3.0-or-later and BoneDry is MIT or Apache-2.0. Palette builds them from their own sources and runs them as separate programs.
+BoneDry is MIT or Apache-2.0. Palette builds it from its own source and runs it as a separate program.
 
 Hunyuan3D is covered by Tencent's own license, not an open source one. It limits commercial use and states that it does not apply in the European Union, the United Kingdom and South Korea. Read `.vendor/Hunyuan3D-2/LICENSE` before you use or share the results.

@@ -105,16 +105,17 @@ def rasterizer():
 
 
 def refine_tools():
-    from .tools import TOOLS, build
+    from .tools import TOOLS, build, build_native
 
+    build_native()
     for name in TOOLS:
         build(name)
 
 
 def refine_tools_ready():
-    from .tools import TOOLS, ready
+    from .tools import TOOLS, native_ready, ready
 
-    return all(map(ready, TOOLS))
+    return native_ready() and all(map(ready, TOOLS))
 
 
 def missing_tools(texture, refine):
@@ -132,7 +133,7 @@ def missing_tools(texture, refine):
             )
     if refine and not refine_tools_ready() and not shutil.which("cargo"):
         problems.append(
-            "Refining and animating assets needs Rust 1.82 or later. "
+            "Sculpting and animating assets needs Rust 1.85 or later. "
             "Install it from https://rustup.rs or skip it with --no-refine."
         )
     return problems
@@ -160,14 +161,14 @@ def main(argv=None):
     p.add_argument("--shape-model", choices=["2.0", "2.1", "mini"], default="2.0")
     p.add_argument("--quant", choices=["fp4", "fp8"], default="fp4", help="packed shape model precision")
     p.add_argument("--no-texture", action="store_true", help=f"skip texturing (saves about {PAINT_GB:g} GB)")
-    p.add_argument("--no-refine", action="store_true", help="skip sculta and bonedry, which refine and animate assets")
+    p.add_argument("--no-refine", action="store_true", help="skip the tools that sculpt and animate assets")
     p.add_argument("--dry-run", action="store_true", help="list the steps without downloading")
     args = p.parse_args(argv)
     shape = "Hunyuan3D " + args.shape_model + ("" if args.shape_model == "mini" else " " + args.quant.upper())
     # Local builds come first, so a compiler problem shows up before the large downloads.
     steps = [] if args.no_texture else [("Texture rasterizer, compiled here", rasterizer)]
     if not args.no_refine:
-        steps.append(("Sculta and BoneDry, compiled here", refine_tools))
+        steps.append(("Voxel tools and BoneDry, compiled here", refine_tools))
     steps += [
         ("Image engine, stable-diffusion.cpp Vulkan", engine, Path("sd").resolve()),
         ("GPU check", check_gpu, Path("sd").resolve()),

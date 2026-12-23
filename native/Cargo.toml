@@ -1,0 +1,21 @@
+[package]
+name = "palette-native"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+glam = "0.34.4"
+numpy = "0.30.0"
+pyo3 = { version = "0.30.1", features = ["abi3-py312", "extension-module"] }
+rayon = "1.12.0"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+debug = false

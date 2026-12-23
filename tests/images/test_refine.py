@@ -54,6 +54,19 @@ class FindTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("is not open", err)
 
+    def test_large_models_can_be_published(self):
+        folder = self.assets.parent / "refine" / "castle"
+        folder.mkdir(parents=True)
+        (folder / "source.png").write_bytes(b"x")
+        (folder / "design.png").write_bytes(b"x")
+        # Pictures have a limit of 48 MiB. A sculpture with all its triangles is larger.
+        with (folder / "design.glb").open("wb") as file:
+            file.truncate(49 * 2**20)
+        with patch.object(refine, "ASSETS", self.assets), contextlib.redirect_stdout(io.StringIO()):
+            refine._add_to_library(folder, "castle", folder / "design.glb", refine.VOXEL, folder / "design.png")
+        made = self.assets / "castle-voxel"
+        self.assertEqual((made / filenames(made.name)["textured"]).stat().st_size, 49 * 2**20)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -30,3 +30,8 @@ __pycache__/
 .idea/
 .vscode/
 .DS_Store
+
+# Compiled voxel tools
+/native/target/
+*.so
+*.abi3.version
