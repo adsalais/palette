@@ -17,7 +17,8 @@ GPU is needed.
     .venv/bin/palette asset open NAME
 
 One match: use it. Several: ask which one, unless they are versions of the same asset. Then take
-the most finished: `-animated` to change its clips, otherwise `-refined`. A character must stand in a
+the most finished: `-animated` to change its clips, otherwise `-voxel`, then `-refined`. The command animates the workspace's
+`voxel-result.glb` when there is one. A character must stand in a
 T-pose or an A-pose with its legs apart. If its arms touch its body, say that it will not bend well.
 
 ## 2. Place the joints
@@ -33,6 +34,10 @@ every red joint must sit in the middle of the real elbow, knee, wrist and so on.
   for a slim one. For an A-pose, only the angle that remains. `arms=` on a clip overrides it.
 - `r.attach(region, bone)` makes a part follow one bone. Nearly always needed: hair, hat and beard
   top to `head`, belt, skirt and loincloth to `pelvis`, a backpack to `chest`.
+- `r.torso(region)` stops the arms from pulling on the ribs and the chest when a T-pose is lowered.
+- `r.whole(region)` around `r.like(color)` closes its gaps. Without it, dark grooves in a beard or a
+  cloth follow other bones and the part turns spiky.
+- Hard pieces (bracers, shin guards, rings, chains) each need an `attach` to one bone.
 - Other creatures: `r.bone(name, parent, head, tail)`. BoneDry's clips find bones by name; see
   `palette tool bonedry spec --gamedev`.
 
@@ -50,8 +55,9 @@ Several can be chained with ` | `. Start with idle, walk, run and what the user 
     .venv/bin/palette asset frames NAME walk
     .venv/bin/palette asset frames NAME walk --view 90,0,0,1,0,2.3
 
-Read `frames-walk.png`. Here the ground is y=0. Look for torn cloth, arms through the body,
-collapsed shoulders, and feet under the ground: the command prints the lowest point of each clip,
+Read `frames-walk.png`. Whole figures hide tears: also look closely with a small SPAN, such as
+`--view 20,0,0,1.15,0,0.9`, at the largest pose of each clip. Here the ground is y=0. Look for torn cloth, arms through the body,
+collapsed shoulders, spikes in hair and beards, and feet under the ground: the command prints the lowest point of each clip,
 and below -0.03 is visible.
 
 ## 4. Publish and report

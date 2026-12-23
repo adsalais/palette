@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from .glb import Glb
-from .sculpt import Regions
+from .sculpt import Regions, ramp
 
 FPS = 30
 # BoneDry has Z up and its subjects face +X. In its GLB files that is Y up, facing +X.
@@ -39,7 +39,7 @@ class Rig(Regions):
         self.points, self.normals, self.paint = points, normals, paint
         # name: parent, head, tail, tag
         self.bones, self.clips, self.held = {}, [], []
-        self.lowered = 0.0, 0.0
+        self.lowered, self.body = (0.0, 0.0), np.zeros(len(points))
 
     def center(self, x, y, reach=0.05):
         """The point halfway between the front and the back of the body at (x, y)."""
@@ -84,11 +84,27 @@ class Rig(Regions):
         """Lower the arms of a T-pose by `down` degrees and bend the elbows forward, in every clip."""
         self.lowered = down, bend
 
+    def whole(self, region):
+        """Close the gaps in a region picked by color, such as dark grooves in a beard, and drop its specks."""
+        from scipy.spatial import cKDTree
+
+        far, near = cKDTree(self.points).query(self.points, k=24, workers=-1)
+        # Coarse and dense parts of the mesh count the same.
+        share = np.exp(-((far / 0.012) ** 2))
+        region = np.asarray(region, float)
+        for _ in range(5):
+            region = (region[near] * share).sum(1) / share.sum(1)
+        return ramp(0.3, 0.6, region)
+
     def attach(self, region, bone):
         """Make a region follow one bone: hair and hats the head, a belt or a long beard the body."""
         if bone not in self.bones:
             raise ValueError(f"No bone named {bone}")
         self.held.append((np.asarray(region, float), bone))
+
+    def torso(self, region):
+        """Where `region` is 1 the skin does not follow the arms but the chest, so that ribs and pecs stay put."""
+        self.body = np.maximum(self.body, np.asarray(region, float))
 
     def clip(self, name, motion, duration=1.0, loop=True, arms=None):
         """Add a clip. `motion` is BoneDry code such as "walk_cycle(speed=0.5, stride=0.3)".
@@ -196,6 +212,11 @@ def _weights(rig, glb, points):
     share = glb.array(at["WEIGHTS_0"]).astype(float)
     full = np.zeros((len(points), len(order)))
     np.add.at(full, (np.arange(len(points))[:, None], column[glb.array(at["JOINTS_0"])]), share)
+    if rig.body.any():
+        arms = [i for i, name in enumerate(order) if name[:-2] in ("upper_arm", "forearm", "hand")]
+        moved = full[:, arms] * rig.body[:, None]
+        full[:, arms] -= moved
+        full[:, order.index("chest")] += moved.sum(1)
     for region, bone in rig.held:
         full *= 1 - region[:, None]
         full[:, order.index(bone)] += region

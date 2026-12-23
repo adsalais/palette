@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 from palette.mesh.albedo import read_paint
-from palette.mesh.animate import Rig, _from_pose, animate, posed, shift, turn_about
+from palette.mesh.animate import TO_MODEL, Rig, _from_pose, _weights, animate, posed, shift, turn_about
 from palette.mesh.glb import Glb, write_glb
 from palette.mesh.surface import extract
 from palette.tools import ready
@@ -74,6 +74,34 @@ class RigTests(unittest.TestCase):
         result = _from_pose(r, moves, r.pose((90, 0)))
         np.testing.assert_allclose((result["forearm_L"][0] @ [*elbow, 1])[:3] - shoulder, [0, 0, 0.28], atol=0.03)
         np.testing.assert_allclose(result["forearm_R"][0], r.pose((90, 0))["forearm_R"], atol=1e-9)
+
+    def test_whole_closes_gaps_and_drops_specks(self):
+        x, y = (e.ravel() for e in np.meshgrid(np.linspace(-0.2, 0.2, 81), np.linspace(-0.2, 0.2, 81)))
+        points = np.column_stack((x, y, 0 * x))
+        r = Rig(points, points, points)
+        left, chance = x < 0, np.random.default_rng(0).random(len(x))
+        region = r.whole(np.where(left, chance > 0.2, chance > 0.95))
+        self.assertGreater(region[x < -0.03].min(), 0.95)
+        self.assertLess(region[x > 0.03].max(), 0.05)
+
+    def test_torso_does_not_follow_the_arms(self):
+        points = np.array([[0.1, 0.3, 0], [0.6, 0.4, 0]])
+        r = rig(figure()[0])
+        r.points, r.body, r.held = points, np.array([1.0, 0]), []
+        glb, names = Glb(), list(r.bones)
+        nodes = [dict(name=name) for name in names]
+        bound = (points - [0, points[:, 1].min(), 0]) @ TO_MODEL[:3, :3]
+        joints = np.tile([names.index("upper_arm_L"), names.index("chest"), 0, 0], (2, 1)).astype(np.uint16)
+        at = dict(
+            POSITION=glb.add(bound, "VEC3", limits=True), JOINTS_0=glb.add(joints, "VEC4", 5123),
+            WEIGHTS_0=glb.add(np.tile([0.75, 0.25, 0, 0], (2, 1)), "VEC4"),
+        )
+        glb.doc |= dict(nodes=nodes, meshes=[dict(primitives=[dict(attributes=at)])], skins=[dict(joints=list(range(len(names))))])
+        joints, share = _weights(r, glb, points)
+        self.assertEqual(names[joints[0, 0]], "chest")
+        self.assertAlmostEqual(share[0, 0], 1, places=5)
+        self.assertEqual(names[joints[1, 0]], "upper_arm_L")
+        self.assertAlmostEqual(share[1, 0], 0.75, places=5)
 
     def test_clear_errors(self):
         r = rig(self.points)

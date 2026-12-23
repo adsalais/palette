@@ -15,9 +15,13 @@ DEBRIS = 0.002
 
 def vertex_normals(points, faces):
     """Area-weighted unit normals."""
-    a, b, c = points[faces].transpose(1, 0, 2)
-    flat = np.cross(b - a, c - a)
-    total = np.column_stack([np.bincount(faces.ravel(), np.repeat(n, 3), len(points)) for n in flat.T])
+    total = np.zeros((len(points), 3))
+    # In parts, because a voxel sculpture has millions of faces.
+    for start in range(0, len(faces), 1 << 20):
+        part = faces[start : start + (1 << 20)]
+        a, b, c = points[part].transpose(1, 0, 2)
+        for axis, n in enumerate(np.cross(b - a, c - a).T):
+            total[:, axis] += np.bincount(part.ravel(), np.repeat(n, 3), len(points))
     return (total / np.maximum(np.linalg.norm(total, axis=1, keepdims=True), 1e-20)).astype(np.float32)
 
 

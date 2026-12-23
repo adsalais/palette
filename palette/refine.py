@@ -13,8 +13,8 @@ from pathlib import Path
 
 ASSETS, WORK = Path("assets"), Path("refine")
 # What an asset keeps so that a later session can go on from it.
-WORK_FILES = "sculpt.py", "texture.py", "rig.py", "origin.svo.npz", "painted.npz", "painted.png"
-SUFFIX, MOVING = "-refined", "-animated"
+WORK_FILES = "sculpt.py", "texture.py", "voxels.py", "rig.py", "origin.svo.npz", "painted.npz", "painted.png"
+SUFFIX, MOVING, VOXEL = "-refined", "-animated", "-voxel"
 TEMPLATE = '''"""Edits for {name}. They always start from the clean surface, so this file is the whole recipe."""
 
 import numpy as np
@@ -25,6 +25,15 @@ def sculpt(s):
     pass
 '''
 
+VOXEL_TEMPLATE = '''"""{name} sculpted in voxels. It always starts from the original octree and its paint."""
+
+from palette.mesh.shapes import ball, block, braid, chain, disc, join, ring, tube
+
+
+def sculpt(v):
+    # v is a palette.mesh.voxels.Voxels. Change this file and run `palette asset voxels` again.
+    pass
+'''
 RIG_TEMPLATE = '''"""Skeleton and clips for {name}."""
 
 
@@ -49,7 +58,7 @@ def _assets():
 
 
 def _original(name):
-    return name.removesuffix(MOVING).removesuffix(SUFFIX)
+    return name.removesuffix(MOVING).removesuffix(SUFFIX).removesuffix(VOXEL)
 
 
 def _workspace(name):
@@ -117,7 +126,7 @@ def open_asset(args):
     print(f"Clean surface: {len(surface.points):,} points, {surface.dropped} loose pieces removed")
     (folder / "asset.json").write_text(json.dumps({"name": args.name}), encoding="utf-8")
     sculpt(argparse.Namespace(name=args.name))
-    show(argparse.Namespace(name=args.name, view=[], result=False, base=False, size=700, columns=3))
+    show(argparse.Namespace(name=args.name, view=[], result=False, base=False, voxels=False, size=700, columns=3))
     print(f"Workspace: {folder}")
 
 
@@ -167,6 +176,8 @@ def show(args):
     from .mesh.views import painted, shade, sheet
 
     folder = _workspace(args.name)
+    if args.voxels:
+        return _show_voxels(folder, args)
     views = [parse_view(v) for v in args.view or ("front", "left", "back")]
     if args.result:
         glb = folder / "result.glb"
@@ -196,15 +207,82 @@ def show(args):
     print(f"Wrote {out}")
 
 
+def _show_voxels(folder, args):
+    import numpy as np
+
+    from .mesh.views import shade, sheet
+
+    if not (folder / "voxels.npz").is_file():
+        raise ValueError("Nothing sculpted yet. Run: palette asset voxels")
+    with np.load(folder / "voxels.npz") as data:
+        points, faces, rgb = data["points"], data["faces"], data["rgb"].astype(np.float32)
+
+    def colors(f, w):
+        return np.einsum("ij,ijk->ik", w, rgb[faces[f]])
+
+    views = [parse_view(v) for v in args.view or ("front", "left", "back")]
+    pictures = [shade(points, faces, v, args.size, None if args.clay else colors) for v in views]
+    out = folder / "voxels.png"
+    sheet(pictures, min(args.columns, len(pictures)), out)
+    print(f"Wrote {out}")
+
+
+def voxels(args):
+    """Sculpt shape, color and material in one octree, then make the mesh from it."""
+    import time
+
+    import numpy as np
+
+    from .mesh.bake import bake, dense, original_paint, surface_colors
+    from .mesh.surface import Surface
+    from .mesh.voxels import Voxels, from_surface
+    from .mesh.clean import Clean, vertex_normals
+
+    folder, start = _workspace(args.name), time.monotonic()
+    script, cache = folder / "voxels.py", folder / "voxels-base.npz"
+    if not script.is_file():
+        script.write_text(VOXEL_TEMPLATE.format(name=args.name), encoding="utf-8")
+    with np.load(folder / "base.npz") as base:
+        points, faces = base["points"], base["faces"]
+    surface = Clean(points, vertex_normals(points, faces), faces)
+    original = ASSETS / _original(_origin(folder))
+    paint = original_paint(original / _assets().describe(original.name)["textured"]["path"], surface)
+    if cache.is_file():
+        v = Voxels.load(cache)
+    else:
+        print("Filling the octree from the original shape and paint", flush=True)
+        v = from_surface(Surface.load(folder / "origin.svo.npz"), surface, paint)
+        v.save(cache)
+    runpy.run_path(str(script))["sculpt"](v)
+    v.prune()
+    v.compact()
+    v.join()
+    levels = np.bincount(v.level[v.alive], minlength=4)
+    print(f"{v.alive.sum():,} bricks, per level {levels.tolist()}, {v.memory() / 2**20:.0f} MB, "
+          f"{time.monotonic() - start:.0f} s", flush=True)
+    if args.publish or args.bake:
+        far, count = bake(v, paint, folder / "voxel-result.glb", args.max_faces, args.size)
+        print(f"Baked {count:,} triangles. 99% of the surface is within {far:.4f} of the voxels", flush=True)
+        if args.publish:
+            _add_to_library(folder, _origin(folder), folder / "voxel-result.glb", VOXEL)
+        return
+    full = dense(v, True)
+    rgb = np.rint(surface_colors(v, full.points, paint) * 255).clip(0, 255).astype(np.uint8)
+    np.savez(folder / "voxels.npz", points=full.points, faces=full.faces, rgb=rgb)
+    print(f"{len(full.faces):,} triangles before reduction, {time.monotonic() - start:.0f} s")
+
+
 def reduce(surface, density, count):
     """Reduce to `count` triangles, spending about three times more of them where density is 1."""
+    import numpy as np
     import pymeshlab
     import trimesh
 
     meshes = pymeshlab.MeshSet()
     meshes.add_mesh(pymeshlab.Mesh(surface.points.astype(float), surface.faces, v_scalar_array=1 + 9 * density))
     meshes.meshing_decimation_quadric_edge_collapse(
-        targetfacenum=count, preserveboundary=True, preservenormal=True, optimalplacement=True, qualityweight=True
+        targetfacenum=count, preserveboundary=True, preservenormal=True, optimalplacement=True,
+        qualityweight=bool(np.ptp(density) > 0),  # equal weights become 0/0 and ruin the shape
     )
     mesh = meshes.current_mesh()
     return trimesh.Trimesh(mesh.vertex_matrix(), mesh.face_matrix(), process=False)
@@ -292,7 +370,7 @@ def texture(args):
     save_painted(folder / "result.glb", surface, *mesh, image, orm=orm, height=height)
     if not args.draft:
         _add_to_library(folder, _origin(folder), folder / "result.glb", SUFFIX)
-    show(argparse.Namespace(name=args.name, view=[], result=True, base=False, size=700, columns=2))
+    show(argparse.Namespace(name=args.name, view=[], result=True, base=False, voxels=False, size=700, columns=2))
 
 
 def animate(args):
@@ -313,9 +391,13 @@ def animate(args):
         script.write_text(RIG_TEMPLATE.format(name=args.name), encoding="utf-8")
         print(f"Wrote an example to {script}. Set its joints, then run this again.")
         return
-    model = folder / "result.glb"
-    if not model.is_file():
+    # The voxel sculpture is the most finished one.
+    made = [folder / file for file in ("voxel-result.glb", "result.glb") if (folder / file).is_file()]
+    if made:
+        model = made[0]
+    else:
         model = ASSETS / _origin(folder) / _assets().describe(_origin(folder))["textured"]["path"]
+    print(f"Animating {model}")
     glb = Glb.read(model)
     at = glb.doc["meshes"][0]["primitives"][0]["attributes"]
     points = glb.array(at["POSITION"])
@@ -439,6 +521,8 @@ def main(argv):
     q.add_argument("--view", action="append", default=[], help="front, back, left, right, top or YAW,PITCH,X,Y,Z,SPAN")
     q.add_argument("--base", action="store_true", help="show the shape before the edits")
     q.add_argument("--result", action="store_true", help="show the published, painted model")
+    q.add_argument("--voxels", action="store_true", help="show the voxel sculpture")
+    q.add_argument("--clay", action="store_true", help="show the voxel sculpture without its colors")
     q.add_argument("--size", type=int, default=700)
     q.add_argument("--columns", type=int, default=3)
     q.set_defaults(run=show)
@@ -454,6 +538,13 @@ def main(argv):
     q.add_argument("name")
     q.add_argument("--draft", action="store_true", help="only write animated.glb in the workspace")
     q.set_defaults(run=animate)
+    q = actions.add_parser("voxels", help="apply voxels.py: shape, color and material in one octree")
+    q.add_argument("name")
+    q.add_argument("--bake", action="store_true", help="also make voxel-result.glb in the workspace")
+    q.add_argument("--publish", action="store_true", help=f"bake it and add it to the library as NAME{VOXEL}")
+    q.add_argument("--max-faces", type=int, default=100_000)
+    q.add_argument("--size", type=int, default=4096, help="texture size")
+    q.set_defaults(run=voxels)
     q = actions.add_parser("frames", help="draw frames of a clip of animated.glb")
     q.add_argument("name")
     q.add_argument("clip")
